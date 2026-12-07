@@ -9,6 +9,7 @@
  */
 
 import { apiClient } from "@/lib/api";
+import { APP_NAME } from "@/lib/constants/brand";
 import type {
   PostDto,
   CitizenProfile,
@@ -50,7 +51,7 @@ export async function getDashboardFeed(): Promise<PostDto[]> {
 export async function getCitizenProfile(): Promise<CitizenProfile> {
   // TODO: implement when GET /api/citizen/profile is ready
   throw new Error(
-    "getCitizenProfile: endpoint not yet implemented on the CitiEye server."
+    `getCitizenProfile: endpoint not yet implemented on the ${APP_NAME} server.`
   );
 }
 
@@ -69,7 +70,7 @@ export async function getCitizenProfile(): Promise<CitizenProfile> {
 export async function getCohortPlacement(): Promise<CohortPlacement> {
   // TODO: implement when GET /api/citizen/cohort is ready
   throw new Error(
-    "getCohortPlacement: endpoint not yet implemented on the CitiEye server."
+    `getCohortPlacement: endpoint not yet implemented on the ${APP_NAME} server.`
   );
 }
 
@@ -89,7 +90,7 @@ export async function getCohortPlacement(): Promise<CohortPlacement> {
 export async function getCitizenKpis(): Promise<CitizenKpi[]> {
   // TODO: implement when GET /api/citizen/kpis is ready
   throw new Error(
-    "getCitizenKpis: endpoint not yet implemented on the CitiEye server."
+    `getCitizenKpis: endpoint not yet implemented on the ${APP_NAME} server.`
   );
 }
 
@@ -109,6 +110,6 @@ export async function getCitizenKpis(): Promise<CitizenKpi[]> {
 export async function getCitizenMilestones(): Promise<CitizenMilestone[]> {
   // TODO: implement when GET /api/citizen/milestones is ready
   throw new Error(
-    "getCitizenMilestones: endpoint not yet implemented on the CitiEye server."
+    `getCitizenMilestones: endpoint not yet implemented on the ${APP_NAME} server.`
   );
 }

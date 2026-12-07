@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api";
 import type {
@@ -8,12 +9,25 @@ import type {
   CitizenListItemDto,
   CitizenProfileAnalyticsDto,
 } from "@/lib/types/citieye";
+import {
+  matchRegistryCitizenFilter,
+  type CitizenRegistryFilters,
+} from "@/lib/utils/citizenRegistryPredicate";
+import { sliceToPagedResult } from "@/lib/utils/paginateRecords";
+import { citizenRegistryKeys } from "./citizenRegistryQueryKeys";
+import {
+  fetchAnalyticsCitizensPage,
+  REGISTRY_CLIENT_FILTERING_THRESHOLD,
+  useCitizenRegistryDataset,
+} from "./useCitizenRegistryDataset";
+
+export type { CitizenRegistryFilters };
 
 // ---------------------------------------------------------------------------
 // 1. Analytics Summary Metrics Hook
 // ---------------------------------------------------------------------------
 
-export function useAnalyticsSummary() {
+export function useAnalyticsSummary(enabled: boolean = true) {
   return useQuery<AnalyticsSummaryDto, Error>({
     queryKey: ["analytics", "summary"],
     queryFn: async () => {
@@ -21,42 +35,103 @@ export function useAnalyticsSummary() {
       return response.data;
     },
     staleTime: 5 * 60 * 1000, // 5 minutes cache stale time
+    enabled,
   });
 }
 
 // ---------------------------------------------------------------------------
-// 2. Paginated Citizen List with Filters Hook
+// 2. Dual-Mode Citizen Registry Hook (In-Memory Dataset + Server Fallback)
 // ---------------------------------------------------------------------------
 
-export interface CitizenRegistryFilters {
-  stateOfOrigin?: string;
-  lga?: string;
-  gender?: string;
-  cohortName?: string;
-  page?: number;
-  size?: number;
+export interface UseCitizenRegistryOptions {
+  enabled?: boolean;
 }
 
-export function useCitizenRegistry(filters: CitizenRegistryFilters) {
-  return useQuery<PagedResult<CitizenListItemDto>, Error>({
-    queryKey: ["analytics", "citizens", filters],
-    queryFn: async () => {
-      // Map filters to query params, filtering out undefined/empty values
-      const params = new URLSearchParams();
-      if (filters.stateOfOrigin) params.append("stateOfOrigin", filters.stateOfOrigin);
-      if (filters.lga) params.append("lga", filters.lga);
-      if (filters.gender) params.append("gender", filters.gender);
-      if (filters.cohortName) params.append("cohortName", filters.cohortName);
-      if (filters.page !== undefined) params.append("page", String(filters.page));
-      if (filters.size !== undefined) params.append("size", String(filters.size));
+export interface UseCitizenRegistryResult {
+  data: PagedResult<CitizenListItemDto> | undefined;
+  rawRecords: CitizenListItemDto[];
+  filteredCount: number;
+  isLoading: boolean;
+  isServerMode: boolean;
+  error: Error | null;
+  refetch: () => Promise<any>;
+}
 
-      const response = await apiClient.get<PagedResult<CitizenListItemDto>>(
-        `/api/analytics/citizens?${params.toString()}`
-      );
-      console.log(response.data);
-      return response.data;
-    },
+export function useCitizenRegistry(
+  filters: CitizenRegistryFilters,
+  options: UseCitizenRegistryOptions = {}
+): UseCitizenRegistryResult {
+  const enabled = options.enabled ?? true;
+  const [forceServerMode, setForceServerMode] = useState(false);
+
+  const datasetQuery = useCitizenRegistryDataset({
+    enabled: enabled && !forceServerMode,
   });
+
+  const totalServerCount = datasetQuery.data?.totalServerElements ?? 0;
+  const isServerMode =
+    forceServerMode ||
+    Boolean(datasetQuery.data?.exceededThreshold) ||
+    totalServerCount > REGISTRY_CLIENT_FILTERING_THRESHOLD;
+
+  useEffect(() => {
+    if (
+      (datasetQuery.data?.exceededThreshold ||
+        totalServerCount > REGISTRY_CLIENT_FILTERING_THRESHOLD) &&
+      !forceServerMode
+    ) {
+      setForceServerMode(true);
+    }
+  }, [datasetQuery.data?.exceededThreshold, totalServerCount, forceServerMode]);
+
+  const serverQuery = useQuery<PagedResult<CitizenListItemDto>, Error>({
+    queryKey: citizenRegistryKeys.server({ ...filters }),
+    queryFn: () => fetchAnalyticsCitizensPage(filters),
+    enabled: enabled && isServerMode,
+    placeholderData: (prev) => prev,
+    staleTime: 30 * 1000,
+  });
+
+  const { clientPagedResult, filteredCount } = useMemo(() => {
+    if (isServerMode || !datasetQuery.data?.records) {
+      return {
+        clientPagedResult: undefined,
+        filteredCount: 0,
+      };
+    }
+
+    const filtered = datasetQuery.data.records.filter((citizen) =>
+      matchRegistryCitizenFilter(citizen, filters)
+    );
+    const paged = sliceToPagedResult(filtered, filters.page ?? 0, filters.size ?? 10);
+
+    return {
+      clientPagedResult: paged,
+      filteredCount: filtered.length,
+    };
+  }, [isServerMode, datasetQuery.data?.records, filters]);
+
+  if (isServerMode) {
+    return {
+      data: serverQuery.data,
+      rawRecords: serverQuery.data?.content ?? [],
+      filteredCount: serverQuery.data?.totalElements ?? 0,
+      isLoading: serverQuery.isLoading,
+      isServerMode: true,
+      error: serverQuery.error,
+      refetch: serverQuery.refetch,
+    };
+  }
+
+  return {
+    data: clientPagedResult,
+    rawRecords: datasetQuery.data?.records ?? [],
+    filteredCount,
+    isLoading: datasetQuery.isLoading,
+    isServerMode: false,
+    error: datasetQuery.error,
+    refetch: datasetQuery.refetch,
+  };
 }
 
 // ---------------------------------------------------------------------------

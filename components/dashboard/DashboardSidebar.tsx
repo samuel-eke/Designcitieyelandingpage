@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { Download, LogOut, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { SidebarItem } from "./types";
+import { APP_NAME } from "@/lib/constants/brand";
 
 interface DashboardSidebarProps {
   activeTab: string;
@@ -55,7 +56,7 @@ export function DashboardSidebar({
             <span className="font-bold font-serif text-base text-yellow-400">CE</span>
           </div>
           <span className="text-lg font-serif font-bold text-stone-900 tracking-tight">
-            CitiEye Governance
+            {APP_NAME}
           </span>
         </div>
 
@@ -134,7 +135,7 @@ export function DashboardSidebar({
                 </p>
                 <a
                   href="#download-app"
-                  onClick={() => toast.info("CitiEye Mobile app binary download started (Mock).")}
+                  onClick={() => toast.info(`${APP_NAME} Mobile app binary download started (Mock).`)}
                   className="inline-flex items-center gap-1 text-[10px] font-bold text-green-700 hover:text-green-800 mt-2 transition-colors"
                 >
                   Download (.apk) →
@@ -178,7 +179,7 @@ export function DashboardSidebar({
                     <span className="font-bold font-serif text-base text-yellow-400">CE</span>
                   </div>
                   <span className="text-lg font-serif font-bold text-stone-900">
-                    CitiEye Governance
+                    {APP_NAME}
                   </span>
                 </div>
                 <button

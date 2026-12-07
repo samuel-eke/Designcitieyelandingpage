@@ -6,6 +6,7 @@ import { motion, AnimatePresence, useScroll, useMotionValueEvent } from "motion/
 import { Eye, ChevronDown, User, ShieldCheck, Building2 } from "lucide-react";
 import { useAuthStore } from "../auth/authStore";
 import { cn } from "./utils";
+import { APP_NAME } from "@/lib/constants/brand";
 
 export function ResizableNavbar() {
   const { scrollY } = useScroll();
@@ -61,7 +62,7 @@ export function ResizableNavbar() {
                 <Eye className="h-6 w-6 sm:h-7 sm:w-7 stroke-[2.5]" />
               </div>
               <span className="text-xl sm:text-2xl font-serif font-bold tracking-tight text-stone-900 group-hover:text-stone-700 transition-colors">
-                Community Governance Eye
+                {APP_NAME}
               </span>
             </Link>
           </div>

@@ -4,6 +4,7 @@ import { useState, useRef } from "react";
 import { motion, useInView } from "motion/react";
 import { NG_STATE_PATHS } from "./nigeriaMapData";
 import { CheckCircle2, Clock, MapPin } from "lucide-react";
+import { APP_NAME } from "@/lib/constants/brand";
 
 type Status = "active" | "pilot" | "coming-soon";
 
@@ -119,7 +120,7 @@ export function StateMap() {
           </span>
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
             <h2 className="text-4xl sm:text-5xl font-serif font-bold text-white leading-[1.15]">
-              CitiEye Community Governance across<br />
+              {APP_NAME} across<br />
               <span className="text-[#008751]">Nigeria.</span>
             </h2>
             {/* Top-line stats */}

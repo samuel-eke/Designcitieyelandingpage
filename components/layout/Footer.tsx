@@ -5,6 +5,7 @@ import { motion } from "motion/react";
 import { Eye, Phone, Mail, ArrowRight, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { CulturalPattern } from "../ui/CulturalPattern";
+import { APP_NAME } from "@/lib/constants/brand";
 
 const footerLinks = [
   {
@@ -78,7 +79,7 @@ export function Footer() {
             <Link href="/" className="flex items-center gap-2 group w-fit">
               <Eye className="h-6 w-6 text-[#FFD100] stroke-[2.5]" />
               <span className="text-xl font-serif font-bold tracking-tight text-white group-hover:text-stone-200 transition-colors">
-                CitiEye Community Governance
+                {APP_NAME}
               </span>
             </Link>
             <p className="text-green-100/70 text-xs font-light leading-relaxed max-w-sm">
@@ -138,7 +139,7 @@ export function Footer() {
           {/* Legal / Copyright */}
           <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-right">
             <p className="text-[10px] text-green-200/40 font-light">
-              &copy; {new Date().getFullYear()} CitiEye Community Governance. Secure Lifecycle Registry.
+              &copy; {new Date().getFullYear()} {APP_NAME}. Secure Lifecycle Registry.
             </p>
             <div className="flex items-center gap-3 text-[10px] text-green-200/40">
               <a href="#" className="hover:text-stone-300 transition-colors">Privacy Policy</a>

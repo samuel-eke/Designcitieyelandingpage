@@ -22,6 +22,7 @@
  */
 
 import { NextRequest } from "next/server";
+import { APP_NAME } from "@/lib/constants/brand";
 
 // The CitiEye Spring Boot server URL — server-only env var (not NEXT_PUBLIC)
 // Using 127.0.0.1 explicitly to avoid Node 18+ IPv6 (::1) lookup ECONNREFUSED errors
@@ -60,7 +61,7 @@ export async function GET(req: NextRequest) {
   } catch (err) {
     console.error("[SSE Proxy] Failed to connect to CitiEye server:", err);
     return new Response(
-      JSON.stringify({ error: "Unable to reach the CitiEye server." }),
+      JSON.stringify({ error: `Unable to reach the ${APP_NAME} server.` }),
       { status: 502, headers: { "Content-Type": "application/json" } }
     );
   }

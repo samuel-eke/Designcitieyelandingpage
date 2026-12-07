@@ -5,6 +5,7 @@ import { FieldWrapper, Input } from "./FormUI";
 import { Eye, EyeOff, LogIn, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { useAuthStore, extractUserRole, isAdminRole } from "./authStore";
+import { APP_NAME } from "@/lib/constants/brand";
 
 interface Props {
   onSwitchToSignup: () => void;
@@ -80,7 +81,7 @@ export function LoginForm({ onSwitchToSignup }: Props) {
     <div className="w-full max-w-md mx-auto space-y-6">
       {/* Prominent Top Create Profile Switch Bar */}
       <div className="bg-green-50/70 border border-green-200/80 p-3.5 rounded-2xl flex items-center justify-between gap-3 text-xs shadow-sm">
-        <span className="text-stone-700 font-semibold">New to CitiEye Registry?</span>
+        <span className="text-stone-700 font-semibold">New to {APP_NAME} Registry?</span>
         <button
           onClick={onSwitchToSignup}
           type="button"
@@ -177,7 +178,7 @@ export function LoginForm({ onSwitchToSignup }: Props) {
 
       <p className="text-center pt-2">
         <Link href="/" className="text-[12px] text-stone-400 hover:text-stone-600 transition-colors inline-flex items-center gap-1.5">
-          ← Back to CitiEye.ng
+          ← Back to {APP_NAME}
         </Link>
       </p>
     </div>

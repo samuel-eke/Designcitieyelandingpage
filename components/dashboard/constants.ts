@@ -1,4 +1,5 @@
 import { Opportunity, KpiItem, ComplaintItem } from "./types";
+import { APP_NAME } from "@/lib/constants/brand";
 
 /**
  * todo: remove hardcoded values here
@@ -48,11 +49,11 @@ export const OPPORTUNITIES_DATA: Record<string, Opportunity[]> = {
     },
     {
       id: "op2",
-      title: "Chevening - CitiEye Bilateral Partnership Program",
+      title: `Chevening - ${APP_NAME} Bilateral Partnership Program`,
       type: "International Study Grant",
       status: "Upcoming",
       brief: "Joint funding for post-graduate leadership programs in the UK.",
-      full: "A unique partnership between the UK Chevening Secretariat and CitiEye to sponsor 50 young Nigerian leaders for Master's degrees in public policy, community development, and public health in the United Kingdom. Covers flights, tuition, and living costs.",
+      full: `A unique partnership between the UK Chevening Secretariat and ${APP_NAME} to sponsor 50 young Nigerian leaders for Master's degrees in public policy, community development, and public health in the United Kingdom. Covers flights, tuition, and living costs.`,
       docs: "Bachelor's Degree Certificate (First Class or 2:1), IELTS Academic (min 7.0), 2 Academic Reference Letters.",
       officerNotes: "This track will open for applications next month. Please prepare your essay drafts in advance.",
       actionLabel: "Set Reminder & Notify Officer",
@@ -76,8 +77,8 @@ export const OPPORTUNITIES_DATA: Record<string, Opportunity[]> = {
       type: "Healthcare Subsidy",
       status: "Active",
       brief: "Up to 90% discount on prescription drugs and general consultation fees.",
-      full: "This welfare program covers 90% of the cost of generic drugs and essential consultations at approved federal medical centers. The subsidy is credited directly to your CitiEye citizen health code.",
-      docs: "CitiEye citizen code, NIN validation, Doctor's referral prescription.",
+      full: `This welfare program covers 90% of the cost of generic drugs and essential consultations at approved federal medical centers. The subsidy is credited directly to your ${APP_NAME} citizen health code.`,
+      docs: `${APP_NAME} citizen code, NIN validation, Doctor's referral prescription.`,
       officerNotes: "Officer Aisha Bello has pre-approved your eligibility. Present your code at any NHIA-partnered pharmacy.",
       actionLabel: "Claim Health Insurance Voucher",
     },
@@ -100,7 +101,7 @@ export const OPPORTUNITIES_DATA: Record<string, Opportunity[]> = {
       type: "Equity-Free Grant",
       status: "Open",
       brief: "₦500,000 seed grant for registered micro-businesses and artisans.",
-      full: "The Small and Medium Enterprises Development Agency of Nigeria (SMEDAN) is partnering with CitiEye to distribute seed capital to registered young business owners. This grant is equity-free and is intended for purchasing capital equipment or inventory.",
+      full: `The Small and Medium Enterprises Development Agency of Nigeria (SMEDAN) is partnering with ${APP_NAME} to distribute seed capital to registered young business owners. This grant is equity-free and is intended for purchasing capital equipment or inventory.`,
       docs: "CAC registration certificate, Tax Identification Number (TIN), Business plan/proposal (maximum 2 pages).",
       officerNotes: "Be sure to upload a video demo of your workshop or products in the 'Metrics' section to increase chance.",
       actionLabel: "Apply for SME Grant",
@@ -172,12 +173,12 @@ export const OPPORTUNITIES_DATA: Record<string, Opportunity[]> = {
 export const DEFAULT_OPPORTUNITIES: Opportunity[] = [
   {
     id: "op_def",
-    title: "CitiEye National Civic Welfare Support Program",
+    title: `${APP_NAME} National Civic Welfare Support Program`,
     type: "General Welfare Program",
     status: "Open",
     brief: "Access to community-level food vouchers, education, and medical checkups.",
     full: "General citizen support program providing community welfare packages. Vouchers can be redeemed for groceries, school books, or primary health center visits.",
-    docs: "CitiEye citizen code, State residency certificate.",
+    docs: `${APP_NAME} citizen code, State residency certificate.`,
     officerNotes: "Please complete your NIN profile details to qualify for targeted tier-2 programs.",
     actionLabel: "Claim General Support Voucher",
   },

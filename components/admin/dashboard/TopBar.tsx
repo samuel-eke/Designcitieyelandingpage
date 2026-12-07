@@ -16,6 +16,7 @@ import {
   Building,
 } from "lucide-react";
 import { cn } from "@/components/ui/utils";
+import { APP_NAME } from "@/lib/constants/brand";
 
 interface TopBarProps {
   email: string;
@@ -61,7 +62,7 @@ export function TopBar({
       <div className="flex items-center gap-4">
         {/* Sparkles / AI Assistant Trigger */}
         <button
-          onClick={() => alert("CitiEye AI Assistant is currently in beta clearance.")}
+          onClick={() => alert(`${APP_NAME} AI Assistant is currently in beta clearance.`)}
           className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-50 rounded-xl transition-all cursor-pointer outline-none"
           title="AI Assistant"
         >

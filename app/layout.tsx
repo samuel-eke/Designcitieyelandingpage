@@ -3,11 +3,12 @@ import "./globals.css";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Toaster } from "@/components/ui/sonner";
 import QueryProvider from "@/components/providers/QueryProvider";
+import { APP_NAME } from "@/lib/constants/brand";
 
 export const metadata: Metadata = {
-  title: "Community Governance Eye — Citizen Lifecycle Management Platform",
+  title: `${APP_NAME} — Citizen Lifecycle Management Platform`,
   description:
-    "Community Governance Eye connects Nigerian citizens with welfare programmes, field officers, and government services — helping build a better Nigeria, one profile at a time.",
+    `${APP_NAME} connects Nigerian citizens with welfare programmes, field officers, and government services — helping build a better Nigeria, one profile at a time.`,
 };
 
 export default function RootLayout({

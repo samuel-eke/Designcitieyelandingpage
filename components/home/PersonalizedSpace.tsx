@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { CheckCircle2, Shield, FileText, ArrowRight, Activity, Calendar, MapPin, BadgeCheck } from "lucide-react";
 import { CulturalPattern } from "../ui/CulturalPattern";
+import { APP_NAME } from "@/lib/constants/brand";
 
 const stagesData = [
   {
@@ -74,7 +75,7 @@ export function PersonalizedSpace() {
             A personal space for every Nigerian.
           </h2>
           <p className="text-stone-300 text-lg font-light leading-relaxed">
-            Every registered citizen gains access to a secure, personalized portal designed entirely around your life stage. With CitiEye Community Governance, government initiatives stop feeling distant and start feeling relevant to you.
+            Every registered citizen gains access to a secure, personalized portal designed entirely around your life stage. With {APP_NAME}, government initiatives stop feeling distant and start feeling relevant to you.
           </p>
         </div>
 

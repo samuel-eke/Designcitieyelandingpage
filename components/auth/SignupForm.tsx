@@ -7,6 +7,7 @@ import { ShieldCheck, Eye, EyeOff, User, Mail, Phone, Lock, Calendar, FileText, 
 import { NG_STATES } from "./nigeriaData";
 import { SuccessScreen } from "./SuccessScreen";
 import { useStatesAndLgas } from "@/lib/hooks/useStatesAndLgas";
+import { APP_NAME } from "@/lib/constants/brand";
 
 interface Props {
   onSwitchToLogin: () => void;
@@ -211,7 +212,7 @@ export function SignupForm({ onSwitchToLogin }: Props) {
     <div className="w-full max-w-2xl mx-auto space-y-6">
       {/* Prominent Top Sign-In Switch Bar */}
       <div className="bg-green-50/70 border border-green-200/80 p-3.5 rounded-2xl flex items-center justify-between gap-3 text-xs shadow-sm">
-        <span className="text-stone-700 font-semibold">Already registered on CitiEye?</span>
+        <span className="text-stone-700 font-semibold">Already registered on {APP_NAME}?</span>
         <button
           onClick={onSwitchToLogin}
           type="button"

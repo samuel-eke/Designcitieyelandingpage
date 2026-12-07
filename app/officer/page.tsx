@@ -28,6 +28,7 @@ import { EducationOfficerWorkspace } from "@/components/officer/EducationOfficer
 import { getHealthRecords, HealthRecord, getAllCitizens, lookupCitizenByCode } from "@/lib/services/officerService";
 import type { CitizenProfileAnalyticsDto } from "@/lib/types/citieye";
 import { useStatesAndLgas } from "@/lib/hooks/useStatesAndLgas";
+import { APP_NAME } from "@/lib/constants/brand";
 
 // ---------------------------------------------------------------------------
 // Role → specialty config map
@@ -282,7 +283,7 @@ export default function OfficerPage() {
             </div>
             <div>
               <span className="text-sm font-serif font-bold text-slate-900 tracking-tight block leading-tight">
-                CitiEye Governance
+                {APP_NAME}
               </span>
               <span className="text-[9px] font-mono uppercase tracking-widest text-slate-400 block">
                 Field Officer Portal
@@ -555,7 +556,7 @@ export default function OfficerPage() {
 
       {/* ─────────── FOOTER ─────────── */}
       <footer className="text-center py-4 text-[10px] text-slate-400 font-mono border-t border-slate-200/60">
-        CitiEye Governance · Field Officer Network · Restricted Access
+        {APP_NAME} · Field Officer Network · Restricted Access
       </footer>
     </div>
   );

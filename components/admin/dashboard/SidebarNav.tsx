@@ -18,6 +18,7 @@ import {
   Eye,
 } from "lucide-react";
 import { cn } from "@/components/ui/utils";
+import { APP_NAME } from "@/lib/constants/brand";
 
 interface SidebarNavProps {
   activeTab: string;
@@ -105,7 +106,7 @@ export function SidebarNav({
           {!isCollapsed && (
             <div className="leading-tight">
               <span className="text-xs font-bold text-slate-800 tracking-tight block">
-                CitiEye
+                {APP_NAME}
               </span>
               <span className="text-[9px] text-slate-400 font-mono font-medium tracking-wider uppercase block">
                 Admin Panel

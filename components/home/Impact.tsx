@@ -4,6 +4,7 @@ import { motion, useInView, useMotionValue, useTransform, animate } from "motion
 import { useEffect, useRef, useState } from "react";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { CulturalPattern } from "../ui/CulturalPattern";
+import { APP_NAME } from "@/lib/constants/brand";
 
 const chartData = [
   { year: "2021", citizens: 120, funds: 15 },
@@ -62,7 +63,7 @@ export function Impact() {
             </span>
           </h2>
           <p className="mt-6 text-base sm:text-lg text-stone-600 font-light leading-relaxed">
-            CitiEye's commitment isn't just a promise—it's a measurable reality. Track our nationwide progress and see how our digital welfare platform is uplifting communities every single day.
+            {APP_NAME}'s commitment isn't just a promise—it's a measurable reality. Track our nationwide progress and see how our digital welfare platform is uplifting communities every single day.
           </p>
         </div>
 

@@ -21,6 +21,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { toast } from "sonner";
+import { APP_NAME } from "@/lib/constants/brand";
 import {
   getVocationalProfile,
   saveVocationalProfile,
@@ -492,7 +493,7 @@ export function VocationalProfileDialog({
             <div className="flex items-start gap-2 p-3 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-800">
               <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
               <span>
-                <strong>NDPR & Policy Compliance:</strong> Vocational profiling is linked to your citizen identity. The CitiEye system uses your skills and goals to match you directly with federal equipment grants and SME apprenticeships.
+                <strong>NDPR & Policy Compliance:</strong> Vocational profiling is linked to your citizen identity. The {APP_NAME} system uses your skills and goals to match you directly with federal equipment grants and SME apprenticeships.
               </span>
             </div>
 

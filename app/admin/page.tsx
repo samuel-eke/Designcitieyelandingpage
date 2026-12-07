@@ -45,6 +45,7 @@ import {
   usePublishContent,
   CitizenRegistryFilters,
 } from "@/lib/hooks/useAnalytics";
+import { AGE_GROUP_OPTIONS } from "@/lib/utils/citizenRegistryPredicate";
 import { useOfficers } from "@/lib/hooks/useOfficers";
 import { SidebarNav } from "@/components/admin/dashboard/SidebarNav";
 import { TopBar } from "@/components/admin/dashboard/TopBar";
@@ -60,6 +61,7 @@ import type { DomainFilterParams } from "@/lib/types/domainCitizens";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { Suspense } from "react";
 import { cn } from "@/components/ui/utils";
+import { APP_NAME } from "@/lib/constants/brand";
 
 // Import Recharts components
 import {
@@ -75,36 +77,6 @@ import {
   Cell,
   Legend,
 } from "recharts";
-
-const AGE_GROUP_OPTIONS: ReadonlyArray<{
-  id: string;
-  label: string;
-  minAge?: number;
-  maxAge?: number;
-}> = [
-  { id: "all", label: "All Ages" },
-  { id: "0-5", label: "0 - 5", minAge: 0, maxAge: 5 },
-  { id: "6-10", label: "6 - 10", minAge: 6, maxAge: 10 },
-  { id: "11-15", label: "11 - 15", minAge: 11, maxAge: 15 },
-  { id: "16-20", label: "16 - 20", minAge: 16, maxAge: 20 },
-  { id: "21-25", label: "21 - 25", minAge: 21, maxAge: 25 },
-  { id: "26-30", label: "26 - 30", minAge: 26, maxAge: 30 },
-  { id: "31-35", label: "31 - 35", minAge: 31, maxAge: 35 },
-  { id: "36-40", label: "36 - 40", minAge: 36, maxAge: 40 },
-  { id: "41-45", label: "41 - 45", minAge: 41, maxAge: 45 },
-  { id: "46-50", label: "46 - 50", minAge: 46, maxAge: 50 },
-  { id: "51-55", label: "51 - 55", minAge: 51, maxAge: 55 },
-  { id: "56-60", label: "56 - 60", minAge: 56, maxAge: 60 },
-  { id: "61-65", label: "61 - 65", minAge: 61, maxAge: 65 },
-  { id: "66-70", label: "66 - 70", minAge: 66, maxAge: 70 },
-  { id: "71-75", label: "71 - 75", minAge: 71, maxAge: 75 },
-  { id: "76-80", label: "76 - 80", minAge: 76, maxAge: 80 },
-  { id: "81-85", label: "81 - 85", minAge: 81, maxAge: 85 },
-  { id: "86-90", label: "86 - 90", minAge: 86, maxAge: 90 },
-  { id: "91-95", label: "91 - 95", minAge: 91, maxAge: 95 },
-  { id: "96-100", label: "96 - 100", minAge: 96, maxAge: 100 },
-  { id: "100+", label: "100+", minAge: 101 },
-];
 
 function AdminDashboardContent() {
   const { user, accessToken, logout, adminLogin, loading, initializeAuth } = useAuthStore();
@@ -337,10 +309,10 @@ function AdminDashboardContent() {
     lga: "",
     gender: "",
     cohortName: "",
+    ageGroup: "all",
     page: 0,
     size: 10,
   });
-  const [selectedAgeGroup, setSelectedAgeGroup] = useState<string>("all");
 
   // Login form state
   const [adminCode, setAdminCode] = useState("");
@@ -395,32 +367,32 @@ function AdminDashboardContent() {
     if (userEmail) setEmail(userEmail);
   }, [user, accessToken]);
 
+  const authenticated = !!accessToken && isAdminRole(role);
+  const isSuperAdmin = role.toLowerCase() === "super_admin" || role.toLowerCase() === "superadmin";
+
   // Hook queries
-  const { data: summary, isLoading: summaryLoading, refetch: refetchSummary } = useAnalyticsSummary();
-  
-  // Connect the global search to the registry filters (e.g. LGA filter)
-  const registryFilters = useMemo(() => {
+  const { data: summary, isLoading: summaryLoading, refetch: refetchSummary } =
+    useAnalyticsSummary(authenticated);
+
+  // Connect global search and LGA match mode to registry filters
+  const lgaMatchMode: "exact" | "contains" =
+    isAgencyAdmin || Boolean(filters.stateOfOrigin) ? "exact" : "contains";
+
+  const registryFilters = useMemo<CitizenRegistryFilters>(() => {
     return {
       ...filters,
-      lga: globalSearch || filters.lga,
+      query: globalSearch || undefined,
+      lgaMatchMode,
     };
-  }, [filters, globalSearch]);
+  }, [filters, globalSearch, lgaMatchMode]);
 
-  const { data: registry, isLoading: registryLoading } = useCitizenRegistry(registryFilters);
+  const {
+    data: registry,
+    rawRecords: rawRegistryRecords,
+    isLoading: registryLoading,
+  } = useCitizenRegistry(registryFilters, { enabled: authenticated });
 
-  // Client-side age group filtering
-  const filteredRegistryContent = useMemo(() => {
-    if (!registry?.content) return [];
-    if (selectedAgeGroup === "all") return registry.content;
-    const group = AGE_GROUP_OPTIONS.find((g) => g.id === selectedAgeGroup);
-    if (!group) return registry.content;
-    return registry.content.filter((citizen) => {
-      if (citizen.age === null || citizen.age === undefined) return false;
-      if (group.minAge !== undefined && citizen.age < group.minAge) return false;
-      if (group.maxAge !== undefined && citizen.age > group.maxAge) return false;
-      return true;
-    });
-  }, [registry?.content, selectedAgeGroup]);
+  const registryRecords = registry?.content ?? [];
   const { data: officersList, isLoading: officersLoading } = useOfficers();
   const { mutate: refreshViews, isPending: refreshPending } = useRefreshAnalytics();
 
@@ -525,7 +497,7 @@ function AdminDashboardContent() {
     setFilters((prev) => ({
       ...prev,
       [field]: value,
-      page: 0,
+      ...(field !== "page" ? { page: 0 } : {}),
     }));
   };
 
@@ -535,10 +507,10 @@ function AdminDashboardContent() {
       lga: "",
       gender: "",
       cohortName: "",
+      ageGroup: "all",
       page: 0,
       size: 10,
     });
-    setSelectedAgeGroup("all");
     setGlobalSearch("");
   };
 
@@ -556,9 +528,6 @@ function AdminDashboardContent() {
     );
   }
 
-  const authenticated = !!accessToken && isAdminRole(role);
-  const isSuperAdmin = role.toLowerCase() === "super_admin" || role.toLowerCase() === "superadmin";
-
   if (!authenticated) {
     return (
       <div className="min-h-screen bg-stone-950 text-stone-100 flex flex-col justify-between relative overflow-hidden font-sans">
@@ -575,7 +544,7 @@ function AdminDashboardContent() {
               </div>
               <div>
                 <span className="text-sm font-serif font-bold text-stone-100 tracking-tight block">
-                  Community Governance Eye
+                  {APP_NAME}
                 </span>
                 <span className="text-[10px] text-stone-500 font-mono tracking-wider uppercase block">
                   Internal Network
@@ -716,7 +685,7 @@ function AdminDashboardContent() {
 
         {/* Footer */}
         <footer className="relative z-10 w-full text-center py-6 border-t border-stone-900/60 text-[10px] text-stone-500 font-mono px-6">
-          YMK Nigeria Project • Community Governance Eye Command Network • Restricted Domain
+          YMK Nigeria Project • {APP_NAME} Command Network • Restricted Domain
         </footer>
       </div>
     );
@@ -1214,7 +1183,7 @@ function AdminDashboardContent() {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 text-slate-600">
-                          {(registry?.content ?? []).slice(0, 4).map((citizen) => (
+                          {rawRegistryRecords.slice(0, 4).map((citizen) => (
                             <tr
                               key={citizen.citizenCode}
                               onClick={() => setSelectedCitizenCode(citizen.citizenCode)}
@@ -1231,7 +1200,7 @@ function AdminDashboardContent() {
                               <td className="py-2.5 px-4 text-slate-400">{citizen.stateOfOrigin}</td>
                             </tr>
                           ))}
-                          {(!registry?.content || registry.content.length === 0) && (
+                          {rawRegistryRecords.length === 0 && (
                             <tr>
                               <td colSpan={5} className="py-4 text-center text-slate-400 italic">
                                 No recent logs available.
@@ -1267,8 +1236,12 @@ function AdminDashboardContent() {
                           value={filters.stateOfOrigin}
                           onChange={(e) => {
                             const selectedState = e.target.value;
-                            handleFilterChange("stateOfOrigin", selectedState);
-                            handleFilterChange("lga", "");
+                            setFilters((prev) => ({
+                              ...prev,
+                              stateOfOrigin: selectedState,
+                              lga: "",
+                              page: 0,
+                            }));
                           }}
                           className="w-full px-3 py-2 bg-slate-50 border border-slate-200/80 focus:border-blue-500 rounded-xl text-xs text-slate-700 outline-none transition-all cursor-pointer font-medium"
                         >
@@ -1371,16 +1344,16 @@ function AdminDashboardContent() {
                             Age Group Filter (5-Year Intervals)
                           </span>
                         </div>
-                        {selectedAgeGroup !== "all" && (
+                        {(filters.ageGroup || "all") !== "all" && (
                           <span className="text-[10px] font-mono font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
-                            Active Bracket: {AGE_GROUP_OPTIONS.find((g) => g.id === selectedAgeGroup)?.label}
+                            Active Bracket: {AGE_GROUP_OPTIONS.find((g) => g.id === filters.ageGroup)?.label}
                           </span>
                         )}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5">
                         {AGE_GROUP_OPTIONS.map((group) => {
-                          const isSelected = selectedAgeGroup === group.id;
+                          const isSelected = (filters.ageGroup || "all") === group.id;
                           return (
                             <label
                               key={group.id}
@@ -1396,7 +1369,7 @@ function AdminDashboardContent() {
                                 name="citizenAgeGroupFilter"
                                 value={group.id}
                                 checked={isSelected}
-                                onChange={() => setSelectedAgeGroup(group.id)}
+                                onChange={() => handleFilterChange("ageGroup", group.id)}
                                 className="sr-only"
                               />
                               <span
@@ -1433,7 +1406,7 @@ function AdminDashboardContent() {
                           Reconciling records...
                         </span>
                       </div>
-                    ) : filteredRegistryContent.length > 0 ? (
+                    ) : registryRecords.length > 0 ? (
                       <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse text-xs">
                           <thead>
@@ -1448,7 +1421,7 @@ function AdminDashboardContent() {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100 text-slate-600">
-                            {filteredRegistryContent.map((citizen) => (
+                            {registryRecords.map((citizen) => (
                               <tr
                                 key={citizen.citizenCode}
                                 onClick={() => setSelectedCitizenCode(citizen.citizenCode)}
@@ -1513,27 +1486,45 @@ function AdminDashboardContent() {
                     )}
 
                     {/* Pagination Footer */}
-                    {registry && registry.totalPages > 1 && (
-                      <div className="border-t border-slate-100 p-4 flex items-center justify-between bg-slate-50/20 select-none">
-                        <span className="text-xs text-slate-400 font-mono">
-                          Showing page {registry.page + 1} of {registry.totalPages} // {registry.totalElements.toLocaleString()} entries
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => handleFilterChange("page", filters.page! - 1)}
-                            disabled={filters.page === 0}
-                            className="p-2 bg-white border border-slate-200 rounded-xl text-slate-400 hover:text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 transition-all cursor-pointer outline-none"
-                          >
-                            <ChevronLeft className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => handleFilterChange("page", filters.page! + 1)}
-                            disabled={filters.page! + 1 >= registry.totalPages}
-                            className="p-2 bg-white border border-slate-200 rounded-xl text-slate-400 hover:text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 transition-all cursor-pointer outline-none"
-                          >
-                            <ChevronRight className="w-4 h-4" />
-                          </button>
+                    {registry && (registry.totalPages > 1 || registry.totalElements > 0) && (
+                      <div className="border-t border-slate-100 p-4 flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-50/20 select-none">
+                        <div className="flex items-center gap-3">
+                          <span className="text-xs text-slate-400 font-mono">
+                            Showing page {registry.page + 1} of {Math.max(1, registry.totalPages)} // {registry.totalElements.toLocaleString()} entries
+                          </span>
+                          <div className="flex items-center gap-1.5 pl-3 border-l border-slate-200 text-xs font-mono text-slate-500">
+                            <span>Rows:</span>
+                            <select
+                              value={filters.size ?? 10}
+                              onChange={(e) => handleFilterChange("size", Number(e.target.value))}
+                              className="px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs font-mono text-slate-700 cursor-pointer outline-none"
+                            >
+                              <option value={10}>10</option>
+                              <option value={20}>20</option>
+                              <option value={50}>50</option>
+                            </select>
+                          </div>
                         </div>
+                        {registry.totalPages > 1 && (
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleFilterChange("page", Math.max(0, registry.page - 1))}
+                              disabled={registry.page <= 0}
+                              className="p-2 bg-white border border-slate-200 rounded-xl text-slate-400 hover:text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 transition-all cursor-pointer outline-none"
+                            >
+                              <ChevronLeft className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleFilterChange("page", registry.page + 1)}
+                              disabled={registry.page + 1 >= registry.totalPages}
+                              className="p-2 bg-white border border-slate-200 rounded-xl text-slate-400 hover:text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 transition-all cursor-pointer outline-none"
+                            >
+                              <ChevronRight className="w-4 h-4" />
+                            </button>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
@@ -1749,7 +1740,7 @@ function AdminDashboardContent() {
 
         {/* 4. Footer Brand */}
         <footer className="w-full text-center py-6 border-t border-slate-100 text-[10px] text-slate-400 font-mono px-6 shrink-0 bg-white select-none">
-          Federal Republic of Nigeria • CitiEye Community Governance Admin Panel • Restricted Administrative Workspace
+          Federal Republic of Nigeria • {APP_NAME} Admin Panel • Restricted Administrative Workspace
         </footer>
       </div>
 

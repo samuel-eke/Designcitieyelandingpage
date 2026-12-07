@@ -10,6 +10,7 @@ import { SignupWizard } from "@/components/auth/SignupWizard";
 import { OfficerLoginForm } from "@/components/auth/OfficerLoginForm";
 import { OfficerSignupForm } from "@/components/auth/OfficerSignupForm";
 import { TargetSlideshow } from "@/components/auth/TargetSlideshow";
+import { APP_NAME } from "@/lib/constants/brand";
 
 /** Inner component that uses useSearchParams — must be inside <Suspense> */
 function AuthContent() {
@@ -33,7 +34,7 @@ function AuthContent() {
           </div>
           <div>
             <span className="text-xl font-serif font-bold text-stone-900 tracking-tight block leading-tight">
-              Community Governance Eye
+              {APP_NAME}
             </span>
             <span className="text-[10px] uppercase font-bold tracking-widest text-stone-400 block">
               Federal Citizen & Officer Portal

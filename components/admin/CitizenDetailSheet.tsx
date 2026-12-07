@@ -121,6 +121,7 @@ export function CitizenDetailSheet({
       );
       toast.success("Profile updated successfully!");
       setIsEditingProfile(false);
+      queryClient.invalidateQueries({ queryKey: ["analytics", "citizens"] });
       queryClient.invalidateQueries({ queryKey: ["analytics", "citizens", "detail", citizenCode] });
       queryClient.invalidateQueries({ queryKey: ["admin", "citizens", "lifecycle", citizenCode] });
     } catch (err: any) {
