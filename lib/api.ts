@@ -4,10 +4,10 @@ import { useAuthStore } from "@/components/auth/authStore";
 // Create configured Axios instance
 export const apiClient = axios.create({
   baseURL: "",
+  withCredentials: true,
   headers: {
-    "withCredentials": true,
     "Content-Type": "application/json",
-    "ngrok-skip-browser-warning": "true"
+    "ngrok-skip-browser-warning": "true",
   },
 });
 
@@ -25,12 +25,15 @@ const processQueue = (error: any, token: string | null = null) => {
   failedQueue = [];
 };
 
-// Request Interceptor: Attach Access Token
+// Request Interceptor: Attach Access Token & allow FormData boundaries
 apiClient.interceptors.request.use(
   (config) => {
     const token = useAuthStore.getState().accessToken;
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
+    }
+    if (typeof FormData !== "undefined" && config.data instanceof FormData && config.headers) {
+      delete config.headers["Content-Type"];
     }
     return config;
   },

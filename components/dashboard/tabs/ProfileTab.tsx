@@ -1,37 +1,72 @@
 "use client";
 
-import { useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "motion/react";
-import { apiClient } from "@/lib/api";
-import { useAuthStore } from "@/components/auth/authStore";
-import { toast } from "sonner";
 import {
-  ShieldAlert,
-  CheckCircle2,
-  AlertCircle,
-  Loader2,
-  ChevronRight,
-  ChevronLeft,
-  Lock,
-  ShieldCheck,
+  Briefcase,
+  Building2,
+  CloudOff,
+  GraduationCap,
+  HeartPulse,
+  RefreshCw,
+  Sparkles,
+  User,
+  UserRoundCheck,
+  Users,
 } from "lucide-react";
-
-// ─── Types ────────────────────────────────────────────────────────────────────
-
-interface PendingQuestion {
-  category: string;
-  dataType: "SELECT" | "TEXT" | "BOOLEAN";
-  fieldName: string;
-  label: string;
-  options: string[] | null;
-  piiSensitive: boolean;
-}
+import { toast } from "sonner";
+import type {
+  AdultProfileSubTabId,
+  CitizenDependentDto,
+  CitizenProfileDto,
+  MinorProfileSubTabId,
+} from "@/lib/types/profile";
+import { profileQueryKeys } from "@/lib/hooks/profileQueryKeys";
+import {
+  useCitizenProfileQuery,
+  useDependentsQuery,
+  useLifecycleStatusQuery,
+} from "@/lib/hooks/useCitizenProfile";
+import {
+  useChildAcademicProfileQuery,
+  useChildMedicalBaselineQuery,
+} from "@/lib/hooks/useChildProfileTracks";
+import {
+  extractApiErrorMessage,
+  formatCitizenFullName,
+} from "@/lib/services/citizenProfileService";
+import { isMinorAcademicIncomplete } from "@/lib/services/childProfileService";
+import {
+  hasSessionPrompted,
+  markSessionPrompted,
+} from "@/lib/utils/profileUtils";
+import { ProfileHeaderCard } from "@/components/dashboard/profile/ProfileHeaderCard";
+import {
+  ProfileSubTabBar,
+  type ProfileSubTabItem,
+} from "@/components/dashboard/profile/ProfileSubTabBar";
+import { NinTransitionBanner } from "@/components/dashboard/profile/NinTransitionBanner";
+import { AdultNinUpgradeDialog } from "@/components/dashboard/profile/AdultNinUpgradeDialog";
+import { UnsavedChangesDialog } from "@/components/dashboard/profile/UnsavedChangesDialog";
+import { AdultOverviewSubTab } from "@/components/dashboard/profile/adult/AdultOverviewSubTab";
+import { AdultAcademicsSubTab } from "@/components/dashboard/profile/adult/AdultAcademicsSubTab";
+import { AdultHealthHmoSubTab } from "@/components/dashboard/profile/adult/AdultHealthHmoSubTab";
+import { AdultJobVocationSubTab } from "@/components/dashboard/profile/adult/AdultJobVocationSubTab";
+import { AdultBusinessSubTab } from "@/components/dashboard/profile/adult/AdultBusinessSubTab";
+import { AdultFamilySubTab } from "@/components/dashboard/profile/adult/AdultFamilySubTab";
+import { AdultSeniorWelfareSubTab } from "@/components/dashboard/profile/adult/AdultSeniorWelfareSubTab";
+import { MinorOverviewSubTab } from "@/components/dashboard/profile/minor/MinorOverviewSubTab";
+import { MinorAcademicsSubTab } from "@/components/dashboard/profile/minor/MinorAcademicsSubTab";
+import { MinorHealthSubTab } from "@/components/dashboard/profile/minor/MinorHealthSubTab";
+import { MinorBehaviouralTraitsSubTab } from "@/components/dashboard/profile/minor/MinorBehaviouralTraitsSubTab";
+import { MinorSetupWizardDialog } from "@/components/dashboard/profile/minor/MinorSetupWizardDialog";
 
 interface ProfileTabProps {
   avatarImage: string | null;
   avatarInitials: string;
   citizenName: string;
-  fileInputRef: React.RefObject<HTMLInputElement | null> | any;
+  fileInputRef: React.RefObject<HTMLInputElement | null>;
   address?: string;
   age?: number;
   dateOfBirth?: string;
@@ -42,223 +77,33 @@ interface ProfileTabProps {
   stateOfResidence?: string;
   citizenCode?: string;
   email?: string;
+  cohortName?: string;
+  employmentStatus?: string;
+  activeSubTab?: AdultProfileSubTabId;
+  onSubTabChange?: (tab: AdultProfileSubTabId) => void;
 }
 
-// ─── Category meta ────────────────────────────────────────────────────────────
+const ADULT_SUB_TABS: ReadonlyArray<ProfileSubTabItem<AdultProfileSubTabId>> = [
+  { id: "overview", label: "Overview", icon: User },
+  { id: "academics", label: "Academics", icon: GraduationCap },
+  { id: "health", label: "Health & HMO", icon: HeartPulse },
+  { id: "job", label: "Job & Vocation", icon: Briefcase },
+  { id: "business", label: "Business", icon: Building2 },
+  { id: "family", label: "Family", icon: Users },
+  { id: "senior", label: "Senior Welfare", icon: UserRoundCheck },
+];
 
-const CATEGORY_META: Record<
-  string,
-  { label: string; color: string; bg: string; border: string }
-> = {
-  Career: {
-    label: "Career & Employment",
-    color: "text-blue-700",
-    bg: "bg-blue-50",
-    border: "border-blue-200",
-  },
-  Education: {
-    label: "Education",
-    color: "text-violet-700",
-    bg: "bg-violet-50",
-    border: "border-violet-200",
-  },
-  Financial: {
-    label: "Financial",
-    color: "text-amber-700",
-    bg: "bg-amber-50",
-    border: "border-amber-200",
-  },
-  Health: {
-    label: "Health",
-    color: "text-emerald-700",
-    bg: "bg-emerald-50",
-    border: "border-emerald-200",
-  },
-};
+const MINOR_SUB_TABS: ReadonlyArray<ProfileSubTabItem<MinorProfileSubTabId>> = [
+  { id: "overview", label: "Overview", icon: User },
+  { id: "academics", label: "Academics", icon: GraduationCap },
+  { id: "health", label: "Health & Immunizations", icon: HeartPulse },
+  { id: "traits", label: "Behavioural Traits", icon: Sparkles },
+];
 
-const getCategoryMeta = (cat: string) =>
-  CATEGORY_META[cat] ?? {
-    label: cat,
-    color: "text-stone-700",
-    bg: "bg-stone-50",
-    border: "border-stone-200",
-  };
-
-// ─── Helpers ─────────────────────────────────────────────────────────────────
-
-function formatOptionLabel(opt: string) {
-  return opt
-    .replace(/_/g, " ")
-    .replace(/([A-Z])/g, " $1")
-    .replace(/^\s/, "")
-    .toLowerCase()
-    .replace(/^\w/, (c) => c.toUpperCase());
-}
-
-// ─── Field Input ──────────────────────────────────────────────────────────────
-
-function FieldInput({
-  question,
-  value,
-  onChange,
-}: {
-  question: PendingQuestion;
-  value: any;
-  onChange: (fieldName: string, val: any) => void;
-}) {
-  if (question.dataType === "BOOLEAN") {
-    return (
-      <div className="flex gap-3" role="group" aria-label={question.label}>
-        {[
-          { label: "Yes", val: true },
-          { label: "No", val: false },
-        ].map(({ label, val }) => (
-          <button
-            key={label}
-            type="button"
-            onClick={() => onChange(question.fieldName, val)}
-            aria-pressed={value === val}
-            className={`flex-1 py-3 rounded-xl border text-sm font-semibold transition-all duration-200 cursor-pointer focus-visible:ring-2 focus-visible:ring-green-700 focus-visible:outline-none ${
-              value === val
-                ? "bg-green-700 text-white border-green-700 shadow-sm"
-                : "bg-white text-stone-600 border-stone-200 hover:border-green-400 hover:text-green-700"
-            }`}
-          >
-            {value === val && (
-              <CheckCircle2 className="inline w-3.5 h-3.5 mr-1.5 -mt-0.5" />
-            )}
-            {label}
-          </button>
-        ))}
-      </div>
-    );
-  }
-
-  if (question.dataType === "SELECT" && question.options) {
-    return (
-      <select
-        value={value ?? ""}
-        onChange={(e) => onChange(question.fieldName, e.target.value)}
-        className="w-full bg-white border border-stone-200 focus:border-green-600 focus:ring-2 focus:ring-green-100 rounded-xl px-4 py-3 text-sm text-stone-800 outline-none cursor-pointer appearance-none transition-all"
-        aria-label={question.label}
-      >
-        <option value="" disabled>
-          — Select an option —
-        </option>
-        {question.options.map((opt) => (
-          <option key={opt} value={opt}>
-            {formatOptionLabel(opt)}
-          </option>
-        ))}
-      </select>
-    );
-  }
-
-  // TEXT
-  return (
-    <input
-      type="text"
-      value={value ?? ""}
-      onChange={(e) => onChange(question.fieldName, e.target.value)}
-      placeholder="Enter your answer"
-      className="w-full bg-white border border-stone-200 focus:border-green-600 focus:ring-2 focus:ring-green-100 rounded-xl px-4 py-3 text-sm text-stone-800 outline-none transition-all placeholder:text-stone-400"
-      aria-label={question.label}
-    />
-  );
-}
-
-// ─── Question Card ─────────────────────────────────────────────────────────────
-
-function QuestionCard({
-  question,
-  index,
-  value,
-  onChange,
-  touched,
-}: {
-  question: PendingQuestion;
-  index: number;
-  value: any;
-  onChange: (fieldName: string, val: any) => void;
-  touched: boolean;
-}) {
-  const isUnanswered = false;
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: index * 0.04, duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-      className="bg-white border rounded-2xl p-5 space-y-3.5 transition-colors border-stone-200/80"
-    >
-      {/* Label */}
-      <label
-        htmlFor={question.fieldName}
-        className="block text-sm font-semibold text-stone-800 leading-snug"
-      >
-        {question.label}{" "}
-        <span className="text-stone-400 font-normal text-xs">(Optional)</span>
-        {question.piiSensitive && (
-          <span className="ml-1.5 text-amber-600 text-xs font-normal">
-            (encrypted at rest)
-          </span>
-        )}
-      </label>
-
-      {/* Input */}
-      <div id={question.fieldName}>
-        <FieldInput question={question} value={value} onChange={onChange} />
-      </div>
-    </motion.div>
-  );
-}
-
-// ─── Progress Stepper ─────────────────────────────────────────────────────────
-
-function CategoryStepper({
-  categories,
-  currentIndex,
-}: {
-  categories: string[];
-  currentIndex: number;
-}) {
-  return (
-    <div className="flex items-center gap-1 overflow-x-auto pb-1 scrollbar-none">
-      {categories.map((cat, i) => {
-        const meta = getCategoryMeta(cat);
-        const isDone = i < currentIndex;
-        const isActive = i === currentIndex;
-        return (
-          <div key={cat} className="flex items-center gap-1 shrink-0">
-            <div
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold border transition-all ${
-                isDone
-                  ? "bg-green-700 text-white border-green-700"
-                  : isActive
-                  ? `${meta.bg} ${meta.color} ${meta.border}`
-                  : "bg-stone-50 text-stone-400 border-stone-200"
-              }`}
-            >
-              {isDone ? (
-                <CheckCircle2 className="w-3 h-3" />
-              ) : (
-                <span className="w-4 h-4 flex items-center justify-center rounded-full border-2 border-current text-[9px]">
-                  {i + 1}
-                </span>
-              )}
-              <span>{getCategoryMeta(cat).label}</span>
-            </div>
-            {i < categories.length - 1 && (
-              <div className={`w-4 h-px ${isDone ? "bg-green-400" : "bg-stone-200"}`} />
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-// ─── Main ProfileTab ──────────────────────────────────────────────────────────
+type PendingProfileTransition =
+  | { type: "adultTab"; tab: AdultProfileSubTabId }
+  | { type: "minorTab"; tab: MinorProfileSubTabId }
+  | { type: "dependent"; dependent: CitizenDependentDto | null };
 
 export function ProfileTab({
   avatarImage,
@@ -273,275 +118,504 @@ export function ProfileTab({
   phoneNumber,
   stateOfOrigin,
   stateOfResidence,
-  citizenCode,
+  citizenCode = "",
   email,
+  cohortName,
+  employmentStatus,
+  activeSubTab: controlledSubTab,
+  onSubTabChange,
 }: ProfileTabProps) {
-  // Read pending questions from the Zustand store — populated during login
-  // from the `pendingQuestions` field of the /api/auth/citizen/login response.
-  const storePendingQuestions = useAuthStore((s) => s.progressiveQuestions);
-  const pendingQuestions: PendingQuestion[] = (storePendingQuestions as PendingQuestion[] | null) ?? [];
-  const loadingQuestions = false;
+  const queryClient = useQueryClient();
 
-  const [responses, setResponses] = useState<Record<string, any>>({});
-  const [touched, setTouched] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-  const [currentCategoryIndex, setCurrentCategoryIndex] = useState(0);
+  const [internalSubTab, setInternalSubTab] = useState<AdultProfileSubTabId>(
+    controlledSubTab ?? "overview"
+  );
+  const currentAdultSubTab = controlledSubTab ?? internalSubTab;
 
-  // Group questions by category
-  const categories = Array.from(new Set(pendingQuestions.map((q) => q.category)));
-  const currentCategory = categories[currentCategoryIndex];
-  const questionsForCategory = pendingQuestions.filter(
-    (q) => q.category === currentCategory
+  const setAdultSubTab = useCallback(
+    (next: AdultProfileSubTabId) => {
+      if (onSubTabChange) {
+        onSubTabChange(next);
+      } else {
+        setInternalSubTab(next);
+      }
+    },
+    [onSubTabChange]
   );
 
-  const handleChange = (fieldName: string, val: any) => {
-    setResponses((prev) => ({ ...prev, [fieldName]: val }));
-  };
+  // Minor & Parent-Dependent Context State
+  const [activeDependent, setActiveDependent] =
+    useState<CitizenDependentDto | null>(null);
+  const [minorSubTab, setMinorSubTab] =
+    useState<MinorProfileSubTabId>("overview");
+  const [setupWizardOpen, setSetupWizardOpen] = useState(false);
 
-  const validateCurrentCategory = () => {
-    // All fields are optional
-    return true;
-  };
+  // Unsaved-changes guard state (shared across sub-tabs and dependent switcher)
+  const [isCurrentTabDirty, setIsCurrentTabDirty] = useState(false);
+  const [pendingTransition, setPendingTransition] =
+    useState<PendingProfileTransition | null>(null);
 
-  const handleNext = () => {
-    setTouched(true);
-    // No validation required as fields are optional
-    setTouched(false);
-    setCurrentCategoryIndex((i) => i + 1);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+  // NIN upgrade modal state
+  const [ninDialogOpen, setNinDialogOpen] = useState(false);
+  const [ninDialogMandatory, setNinDialogMandatory] = useState(false);
 
-  const handleBack = () => {
-    setCurrentCategoryIndex((i) => Math.max(0, i - 1));
-    setTouched(false);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+  // Live Core Queries
+  const profileQuery = useCitizenProfileQuery();
+  const lifecycleQuery = useLifecycleStatusQuery();
 
-  const handleSubmit = async () => {
-    setTouched(true);
-    // All fields are optional, so we do not block submission on empty answers
+  // Build fallback profile from auth store props so the screen never flashes blank
+  const fallbackProfile = useMemo<CitizenProfileDto>(() => {
+    const nameParts = citizenName.trim().split(/\s+/).filter(Boolean);
+    const firstName = nameParts[0] || "Citizen";
+    const lastName = nameParts.length > 1 ? nameParts[nameParts.length - 1] : "";
+    const middleName =
+      nameParts.length > 2 ? nameParts.slice(1, -1).join(" ") : null;
 
-    setSubmitting(true);
-    try {
-      await apiClient.post("/api/profile/progressive-update", responses);
-      setSubmitted(true);
-      toast.success("Profile data submitted successfully!");
-    } catch (err: any) {
-      toast.error(
-        err.response?.data?.message || "Submission failed. Please try again."
-      );
-    } finally {
-      setSubmitting(false);
+    const resolvedAge = lifecycleQuery.data?.age ?? age ?? 0;
+    const isMinorFallback =
+      lifecycleQuery.data?.isMinor ?? (resolvedAge > 0 && resolvedAge < 18);
+
+    return {
+      citizenCode: lifecycleQuery.data?.citizenCode || citizenCode,
+      firstName,
+      middleName,
+      lastName,
+      email: email || null,
+      phoneNumber: phoneNumber || null,
+      nin: nin || null,
+      parentNin: lifecycleQuery.data?.parentNin ?? null,
+      gender: lifecycleQuery.data?.gender || gender || null,
+      address: address || null,
+      stateOfResidence: stateOfResidence || null,
+      stateOfOrigin: stateOfOrigin || null,
+      dateOfBirth: lifecycleQuery.data?.dateOfBirth || dateOfBirth || null,
+      isMinor: isMinorFallback,
+      isInGracePeriod:
+        lifecycleQuery.data?.isInGracePeriod ??
+        (resolvedAge >= 16 && resolvedAge < 18),
+      hasNin:
+        lifecycleQuery.data?.hasNin ?? Boolean(nin && nin.trim().length > 0),
+      cohortName: cohortName || lifecycleQuery.data?.cohort || null,
+      dependentsCount: lifecycleQuery.data?.dependentsCount ?? 0,
+      age: resolvedAge,
+      currentEmploymentStatus: employmentStatus || null,
+    };
+  }, [
+    citizenName,
+    citizenCode,
+    email,
+    phoneNumber,
+    nin,
+    gender,
+    address,
+    stateOfResidence,
+    stateOfOrigin,
+    dateOfBirth,
+    age,
+    cohortName,
+    employmentStatus,
+    lifecycleQuery.data,
+  ]);
+
+  const resolvedProfile = profileQuery.data ?? fallbackProfile;
+
+  const isMinor = lifecycleQuery.data?.isMinor ?? resolvedProfile.isMinor;
+  const isInGracePeriod =
+    lifecycleQuery.data?.isInGracePeriod ?? resolvedProfile.isInGracePeriod;
+  const isHardBlocked = Boolean(
+    lifecycleQuery.data &&
+      lifecycleQuery.data.isNinRequired &&
+      !lifecycleQuery.data.isInGracePeriod
+  );
+
+  const dependentsQuery = useDependentsQuery(!isMinor);
+
+  const effectiveCitizenCode = resolvedProfile.citizenCode || citizenCode;
+  const isMinorView = isMinor || activeDependent !== null;
+  const apiChildCode = activeDependent?.citizenCode ?? null;
+  const storageChildCode = activeDependent?.citizenCode || effectiveCitizenCode;
+  const activeChildAge = activeDependent?.age ?? resolvedProfile.age;
+  const activeChildName =
+    activeDependent?.fullName ?? formatCitizenFullName(resolvedProfile);
+
+  // Shared Minor Academic & Medical Baseline queries (reused by Overview + Wizard auto-open)
+  const childAcademicQuery = useChildAcademicProfileQuery(
+    apiChildCode,
+    isMinorView
+  );
+  const childBaselineQuery = useChildMedicalBaselineQuery(
+    apiChildCode,
+    isMinorView
+  );
+
+  // Sync deep-link from DashboardOverviewTab (e.g. AcademicProgressionCard -> "academics")
+  useEffect(() => {
+    if (isMinorView && controlledSubTab === "academics") {
+      setMinorSubTab("academics");
     }
+  }, [isMinorView, controlledSubTab]);
+
+  // Auto-open Minor Setup Wizard once per session for logged-in Minors with incomplete baseline
+  useEffect(() => {
+    if (
+      !isMinor ||
+      activeDependent !== null ||
+      !effectiveCitizenCode ||
+      childAcademicQuery.isLoading ||
+      childAcademicQuery.isError
+    ) {
+      return;
+    }
+
+    const promptKey = `citi_minor_setup_prompted_${effectiveCitizenCode}`;
+    if (hasSessionPrompted(promptKey)) return;
+
+    if (isMinorAcademicIncomplete(childAcademicQuery.data)) {
+      markSessionPrompted(promptKey);
+      setSetupWizardOpen(true);
+    }
+  }, [
+    isMinor,
+    activeDependent,
+    effectiveCitizenCode,
+    childAcademicQuery.isLoading,
+    childAcademicQuery.isError,
+    childAcademicQuery.data,
+  ]);
+
+  // Browser leave warning when any sub-tab has unsaved changes
+  useEffect(() => {
+    if (!isCurrentTabDirty) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [isCurrentTabDirty]);
+
+  // Age-18 mandatory NIN gate (mirrors mobile AdultNinGateHelper)
+  const ensureAdultNinVerified = useCallback((): boolean => {
+    const status = lifecycleQuery.data;
+    if (status && status.isAdult && !status.hasNin) {
+      setNinDialogMandatory(true);
+      setNinDialogOpen(true);
+      return false;
+    }
+    return true;
+  }, [lifecycleQuery.data]);
+
+  const applyTransition = useCallback(
+    (transition: PendingProfileTransition) => {
+      switch (transition.type) {
+        case "adultTab":
+          setAdultSubTab(transition.tab);
+          break;
+        case "minorTab":
+          setMinorSubTab(transition.tab);
+          break;
+        case "dependent":
+          setActiveDependent(transition.dependent);
+          setMinorSubTab("overview");
+          setAdultSubTab("overview");
+          break;
+      }
+    },
+    [setAdultSubTab]
+  );
+
+  const requestTransition = useCallback(
+    (transition: PendingProfileTransition) => {
+      if (transition.type === "adultTab" && transition.tab === currentAdultSubTab) {
+        return;
+      }
+      if (transition.type === "minorTab" && transition.tab === minorSubTab) {
+        return;
+      }
+      if (
+        transition.type === "dependent" &&
+        (transition.dependent?.citizenCode ?? null) ===
+          (activeDependent?.citizenCode ?? null)
+      ) {
+        return;
+      }
+
+      if (isCurrentTabDirty) {
+        setPendingTransition(transition);
+        return;
+      }
+      applyTransition(transition);
+    },
+    [
+      currentAdultSubTab,
+      minorSubTab,
+      activeDependent,
+      isCurrentTabDirty,
+      applyTransition,
+    ]
+  );
+
+  const handleConfirmDiscard = () => {
+    if (!pendingTransition) return;
+    setIsCurrentTabDirty(false);
+    applyTransition(pendingTransition);
+    setPendingTransition(null);
   };
 
-  const isLastCategory = currentCategoryIndex === categories.length - 1;
-  const answeredCount = Object.keys(responses).length;
-  const totalCount = pendingQuestions.length;
-  const progressPct = totalCount > 0 ? Math.round((answeredCount / totalCount) * 100) : 0;
+  const handleRefreshAll = async () => {
+    await queryClient.invalidateQueries({ queryKey: profileQueryKeys.all });
+    toast.success("Profile data refreshed.");
+  };
 
-  return (
-    <div className="max-w-3xl space-y-6">
-      {/* ── Official Identity Card (read-only) ───────────────────────────── */}
-      <div className="bg-white border border-stone-200/80 rounded-2xl p-5 shadow-sm">
-        <div className="flex items-center gap-2 border-b border-stone-100 pb-3 mb-4">
-          <span className="p-1.5 bg-green-50 rounded-lg text-green-700">
-            <ShieldCheck className="w-4 h-4" />
-          </span>
-          <div>
-            <h4 className="text-xs font-bold text-stone-900 uppercase tracking-wider">
-              Official Registered Identity
-            </h4>
-            <p className="text-[10px] text-stone-400">Verified by NIMC & State Registries</p>
-          </div>
-          <span className="ml-auto text-[10px] font-bold px-2.5 py-0.5 bg-green-100 text-green-800 rounded-full">
-            VERIFIED
-          </span>
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-xs">
-          {[
-            { label: "Full Name", value: citizenName },
-            { label: "Citizen Code", value: citizenCode, mono: true },
-            { label: "Email", value: email },
-            { label: "Phone", value: phoneNumber },
-            {
-              label: "NIN",
-              value: nin ? `${nin.slice(0, 3)}•••••••${nin.slice(-2)}` : "N/A",
-              mono: true,
-            },
-            { label: "Gender / Age", value: gender ? `${gender}, ${age} yrs` : "—" },
-            { label: "State of Origin", value: stateOfOrigin },
-            { label: "State of Residence", value: stateOfResidence },
-            { label: "Address", value: address, span: true },
-          ].map(({ label, value, mono, span }) => (
-            <div key={label} className={span ? "col-span-2 md:col-span-3" : ""}>
-              <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider block mb-0.5">
-                {label}
-              </span>
-              <span
-                className={`font-semibold text-stone-800 ${mono ? "font-mono" : ""}`}
-              >
-                {value || "—"}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
+  const isRefreshing =
+    profileQuery.isFetching ||
+    lifecycleQuery.isFetching ||
+    (isMinorView && childAcademicQuery.isFetching);
 
-      {/* ── Progressive Questionnaire ─────────────────────────────────────── */}
-      <div className="bg-white border border-stone-200/80 rounded-2xl shadow-sm overflow-hidden">
-        {/* Section header */}
-        <div className="px-6 pt-6 pb-4 border-b border-stone-100">
-          <h3 className="text-base font-bold font-serif text-stone-900 tracking-tight">
-            Supplementary Profile Data
+  const currentTabLabel = isMinorView
+    ? (MINOR_SUB_TABS.find((t) => t.id === minorSubTab)?.label ?? "Profile")
+    : (ADULT_SUB_TABS.find((t) => t.id === currentAdultSubTab)?.label ?? "Profile");
+
+  // Hard error state only if both live fetch failed and no fallback citizenCode exists
+  if (profileQuery.isError && !resolvedProfile.citizenCode) {
+    return (
+      <div className="max-w-3xl bg-white border border-stone-200/80 rounded-2xl p-8 text-center shadow-sm space-y-4">
+        <div className="w-12 h-12 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mx-auto">
+          <CloudOff className="w-6 h-6" />
+        </div>
+        <div className="space-y-1">
+          <h3 className="text-base font-bold font-serif text-stone-900">
+            Unable to Load Citizen Profile
           </h3>
-          <p className="text-xs text-stone-500 mt-1 leading-relaxed">
-            Answer the questions below to improve your welfare match score.
-            Your data is encrypted and protected under the Nigeria Data Protection Regulation (NDPR).
+          <p className="text-xs text-stone-500 max-w-md mx-auto">
+            {extractApiErrorMessage(
+              profileQuery.error,
+              "We could not reach the citizen registry. Please try again."
+            )}
           </p>
         </div>
-
-
-
-        {/* No questions (all done or none returned from login) */}
-        {pendingQuestions.length === 0 && (
-          <div className="flex flex-col items-center gap-3 py-16 px-6 text-center">
-            <div className="w-14 h-14 rounded-full bg-green-50 flex items-center justify-center border border-green-200">
-              <CheckCircle2 className="w-7 h-7 text-green-600" />
-            </div>
-            <h4 className="text-sm font-bold text-stone-900">Profile Complete</h4>
-            <p className="text-xs text-stone-500 max-w-xs">
-              All supplementary data has been collected. No pending questions remain for your current life stage.
-            </p>
-          </div>
-        )}
-
-        {/* Submitted success */}
-        {submitted && (
-          <div className="flex flex-col items-center gap-3 py-16 px-6 text-center">
-            <div className="w-14 h-14 rounded-full bg-green-50 flex items-center justify-center border border-green-200">
-              <CheckCircle2 className="w-7 h-7 text-green-600" />
-            </div>
-            <h4 className="text-sm font-bold text-stone-900">Submitted Successfully</h4>
-            <p className="text-xs text-stone-500 max-w-xs">
-              Your answers have been recorded. Your welfare eligibility match is being recalculated.
-            </p>
-          </div>
-        )}
-
-        {/* Active questionnaire */}
-        {pendingQuestions.length > 0 && !submitted && (
-          <div className="p-6 space-y-6">
-            {/* Overall progress bar */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs text-stone-500">
-                <span className="font-semibold">{answeredCount} of {totalCount} answered</span>
-                <span className="font-bold text-green-700">{progressPct}%</span>
-              </div>
-              <div className="h-1.5 bg-stone-100 rounded-full overflow-hidden">
-                <motion.div
-                  className="h-full bg-green-700 rounded-full"
-                  initial={{ width: 0 }}
-                  animate={{ width: `${progressPct}%` }}
-                  transition={{ duration: 0.4, ease: "easeOut" }}
-                />
-              </div>
-            </div>
-
-            {/* Category stepper */}
-            {categories.length > 1 && (
-              <CategoryStepper
-                categories={categories}
-                currentIndex={currentCategoryIndex}
-              />
-            )}
-
-            {/* Category heading */}
-            <div className="space-y-0.5">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400">
-                Section {currentCategoryIndex + 1} of {categories.length}
-              </p>
-              <h4 className="text-lg font-bold font-serif text-stone-900">
-                {getCategoryMeta(currentCategory).label}
-              </h4>
-            </div>
-
-            {/* Question cards */}
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={currentCategory}
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -20 }}
-                transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                className="space-y-4"
-              >
-                {questionsForCategory.map((q, i) => (
-                  <QuestionCard
-                    key={q.fieldName}
-                    question={q}
-                    index={i}
-                    value={responses[q.fieldName]}
-                    onChange={handleChange}
-                    touched={touched}
-                  />
-                ))}
-              </motion.div>
-            </AnimatePresence>
-
-            {/* PII notice if any question in category is sensitive */}
-            {questionsForCategory.some((q) => q.piiSensitive) && (
-              <div className="flex items-start gap-2.5 p-3.5 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800">
-                <ShieldAlert className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-600" />
-                <span>
-                  <strong>NDPR Notice:</strong> Some fields in this section contain personally
-                  identifiable information (PII). All data is encrypted in transit and at rest, and
-                  processed under the authority of the Nigeria Data Protection Act 2023.
-                </span>
-              </div>
-            )}
-
-            {/* Navigation buttons */}
-            <div className="flex items-center justify-between pt-2 border-t border-stone-100">
-              <button
-                type="button"
-                onClick={handleBack}
-                disabled={currentCategoryIndex === 0}
-                className="flex items-center gap-1.5 px-5 py-2.5 text-sm font-semibold text-stone-600 border border-stone-200 rounded-xl hover:bg-stone-50 transition-all disabled:opacity-0 disabled:pointer-events-none cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4" />
-                Back
-              </button>
-
-              {isLastCategory ? (
-                <button
-                  type="button"
-                  onClick={handleSubmit}
-                  disabled={submitting}
-                  className="flex items-center gap-2 px-7 py-2.5 bg-green-700 hover:bg-green-800 text-white text-sm font-bold rounded-xl shadow-sm shadow-green-700/20 active:scale-[0.98] transition-all disabled:opacity-60 cursor-pointer"
-                >
-                  {submitting ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <CheckCircle2 className="w-4 h-4" />
-                  )}
-                  {submitting ? "Submitting…" : "Submit Profile Data"}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleNext}
-                  className="flex items-center gap-1.5 px-7 py-2.5 bg-stone-900 hover:bg-black text-white text-sm font-bold rounded-xl active:scale-[0.98] transition-all cursor-pointer"
-                >
-                  Continue
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-          </div>
-        )}
+        <button
+          type="button"
+          onClick={handleRefreshAll}
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-green-700 hover:bg-green-800 text-white text-xs font-bold cursor-pointer"
+        >
+          <RefreshCw className="w-3.5 h-3.5" />
+          Retry
+        </button>
       </div>
+    );
+  }
+
+  return (
+    <div className="max-w-5xl space-y-6">
+      {/* Subtle live sync progress indicator */}
+      {isRefreshing && (
+        <div className="h-1 w-full bg-green-100 rounded-full overflow-hidden">
+          <div className="h-full w-1/3 bg-green-700 rounded-full animate-pulse" />
+        </div>
+      )}
+
+      {/* Lifecycle Transition Banner (16-17 Grace Period / 18+ Hard Block for Adult self) */}
+      {!activeDependent && (
+        <NinTransitionBanner
+          isInGracePeriod={isInGracePeriod}
+          isHardBlocked={isHardBlocked}
+          transitionMessage={lifecycleQuery.data?.transitionMessage}
+          onOpenUpgrade={(mandatory) => {
+            setNinDialogMandatory(mandatory);
+            setNinDialogOpen(true);
+          }}
+        />
+      )}
+
+      {/* Persistent Citizen Profile Hero Header + Parent Dependent Context Switcher */}
+      <ProfileHeaderCard
+        profile={resolvedProfile}
+        avatarImage={avatarImage}
+        avatarInitials={avatarInitials}
+        fileInputRef={fileInputRef}
+        isRefreshing={isRefreshing}
+        onRefresh={handleRefreshAll}
+        dependentsCount={
+          dependentsQuery.data?.length ?? resolvedProfile.dependentsCount
+        }
+        dependents={dependentsQuery.data ?? []}
+        activeDependent={activeDependent}
+        onSelectDependent={(dependent) =>
+          requestTransition({ type: "dependent", dependent })
+        }
+      />
+
+      {/* Age & Context-Adaptive Partitioning: Minor / Dependent (4 Tabs) vs Adult Self (7 Tabs) */}
+      {isMinorView ? (
+        <div className="space-y-5">
+          <ProfileSubTabBar
+            tabs={MINOR_SUB_TABS}
+            activeTab={minorSubTab}
+            isCurrentTabDirty={isCurrentTabDirty}
+            onSelectTab={(tab) => requestTransition({ type: "minorTab", tab })}
+            ariaLabel="Minor Profile Sections"
+          />
+
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={`${storageChildCode}-${minorSubTab}`}
+              role="tabpanel"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            >
+              {minorSubTab === "overview" && (
+                <MinorOverviewSubTab
+                  profile={resolvedProfile}
+                  activeDependent={activeDependent}
+                  academicProfile={childAcademicQuery.data}
+                  medicalBaseline={childBaselineQuery.data}
+                  onSelectSubTab={(tab) =>
+                    requestTransition({ type: "minorTab", tab })
+                  }
+                  onOpenSetupWizard={() => setSetupWizardOpen(true)}
+                />
+              )}
+
+              {minorSubTab === "academics" && (
+                <MinorAcademicsSubTab
+                  childCode={apiChildCode}
+                  childAge={activeChildAge}
+                  onDirtyChange={setIsCurrentTabDirty}
+                />
+              )}
+
+              {minorSubTab === "health" && (
+                <MinorHealthSubTab
+                  childCode={apiChildCode}
+                  citizenCode={storageChildCode}
+                  childAge={activeChildAge}
+                  onDirtyChange={setIsCurrentTabDirty}
+                  onOpenSetupWizard={() => setSetupWizardOpen(true)}
+                />
+              )}
+
+              {minorSubTab === "traits" && (
+                <MinorBehaviouralTraitsSubTab
+                  citizenCode={storageChildCode}
+                  childName={activeChildName}
+                  onDirtyChange={setIsCurrentTabDirty}
+                />
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      ) : (
+        <div className="space-y-5">
+          <ProfileSubTabBar
+            tabs={ADULT_SUB_TABS}
+            activeTab={currentAdultSubTab}
+            isCurrentTabDirty={isCurrentTabDirty}
+            onSelectTab={(tab) => requestTransition({ type: "adultTab", tab })}
+            ariaLabel="Citizen Profile Sections"
+          />
+
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={currentAdultSubTab}
+              role="tabpanel"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            >
+              {currentAdultSubTab === "overview" && (
+                <AdultOverviewSubTab
+                  profile={resolvedProfile}
+                  onSelectSubTab={(tab) =>
+                    requestTransition({ type: "adultTab", tab })
+                  }
+                />
+              )}
+
+              {currentAdultSubTab === "academics" && (
+                <AdultAcademicsSubTab
+                  citizenCode={effectiveCitizenCode}
+                  ensureAdultNinVerified={ensureAdultNinVerified}
+                  onDirtyChange={setIsCurrentTabDirty}
+                />
+              )}
+
+              {currentAdultSubTab === "health" && (
+                <AdultHealthHmoSubTab
+                  profile={resolvedProfile}
+                  ensureAdultNinVerified={ensureAdultNinVerified}
+                  onDirtyChange={setIsCurrentTabDirty}
+                />
+              )}
+
+              {currentAdultSubTab === "job" && (
+                <AdultJobVocationSubTab
+                  citizenCode={effectiveCitizenCode}
+                  employmentStatus={
+                    resolvedProfile.currentEmploymentStatus || employmentStatus
+                  }
+                  ensureAdultNinVerified={ensureAdultNinVerified}
+                  onDirtyChange={setIsCurrentTabDirty}
+                />
+              )}
+
+              {currentAdultSubTab === "business" && (
+                <AdultBusinessSubTab
+                  ensureAdultNinVerified={ensureAdultNinVerified}
+                  onDirtyChange={setIsCurrentTabDirty}
+                />
+              )}
+
+              {currentAdultSubTab === "family" && (
+                <AdultFamilySubTab
+                  gender={resolvedProfile.gender}
+                  ensureAdultNinVerified={ensureAdultNinVerified}
+                  onDirtyChange={setIsCurrentTabDirty}
+                />
+              )}
+
+              {currentAdultSubTab === "senior" && (
+                <AdultSeniorWelfareSubTab
+                  ensureAdultNinVerified={ensureAdultNinVerified}
+                  onDirtyChange={setIsCurrentTabDirty}
+                />
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      )}
+
+      {/* Mandatory / Voluntary Adult NIN Upgrade Dialog */}
+      <AdultNinUpgradeDialog
+        open={ninDialogOpen}
+        mandatory={ninDialogMandatory}
+        onOpenChange={setNinDialogOpen}
+      />
+
+      {/* Minor 2-Step Onboarding / Baseline Setup Wizard */}
+      {isMinorView && (
+        <MinorSetupWizardDialog
+          open={setupWizardOpen}
+          onOpenChange={setSetupWizardOpen}
+          childName={activeChildName}
+          childAge={activeChildAge}
+          childCode={apiChildCode}
+          citizenCode={storageChildCode}
+          initialAcademic={childAcademicQuery.data}
+          initialBaseline={childBaselineQuery.data}
+        />
+      )}
+
+      {/* Unsaved Changes Confirmation Dialog */}
+      <UnsavedChangesDialog
+        open={pendingTransition !== null}
+        currentTabLabel={currentTabLabel}
+        onStay={() => setPendingTransition(null)}
+        onDiscard={handleConfirmDiscard}
+      />
     </div>
   );
 }

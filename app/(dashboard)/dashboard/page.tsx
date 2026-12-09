@@ -4,10 +4,11 @@ import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useAuthStore } from "@/components/auth/authStore";
 import { apiClient } from "@/lib/api";
 import { motion, AnimatePresence } from "motion/react";
-import { Award, User, Megaphone, LayoutDashboard, GraduationCap, Wrench } from "lucide-react";
+import { Award, User, Megaphone, LayoutDashboard } from "lucide-react";
 import { toast } from "sonner";
 
 import { SidebarItem, Opportunity } from "@/components/dashboard/types";
+import type { AdultProfileSubTabId } from "@/lib/types/profile";
 
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
@@ -15,8 +16,6 @@ import { AnnouncementFeed } from "@/components/dashboard/AnnouncementFeed";
 import { DashboardOverviewTab } from "@/components/dashboard/tabs/DashboardOverviewTab";
 import { OpportunitiesTab } from "@/components/dashboard/tabs/OpportunitiesTab";
 import { ProfileTab } from "@/components/dashboard/tabs/ProfileTab";
-import { AcademicProgressionTimeline } from "@/components/dashboard/education/AcademicProgressionTimeline";
-import { VocationalPortalCard } from "@/components/dashboard/vocational/VocationalPortalCard";
 
 function parseValidAge(value: unknown): number | null {
   if (value === null || value === undefined || value === "") return null;
@@ -66,6 +65,7 @@ function calculateAgeFromDob(dob: string): number | null {
 export default function DashboardPage() {
   const { user, logout } = useAuthStore();
   const [activeTab, setActiveTab] = useState<string>("overview");
+  const [profileSubTab, setProfileSubTab] = useState<AdultProfileSubTabId>("overview");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Destructure non-sensitive payload properties from user state
@@ -163,11 +163,25 @@ export default function DashboardPage() {
 
   const canAccessVocational = resolvedAge !== null && resolvedAge >= 18;
 
-  useEffect(() => {
-    if (!canAccessVocational && activeTab === "vocational") {
-      setActiveTab("overview");
+  const handleNavigateTab = useCallback((target: string) => {
+    if (target === "education" || target === "profile:academics") {
+      setActiveTab("profile");
+      setProfileSubTab("academics");
+      return;
     }
-  }, [canAccessVocational, activeTab]);
+    if (target === "vocational" || target === "profile:job") {
+      setActiveTab("profile");
+      setProfileSubTab("job");
+      return;
+    }
+    if (target.startsWith("profile:")) {
+      const sub = target.slice("profile:".length) as AdultProfileSubTabId;
+      setActiveTab("profile");
+      setProfileSubTab(sub);
+      return;
+    }
+    setActiveTab(target);
+  }, []);
 
   // Copy citizen code function
   const copyCitizenCode = () => {
@@ -274,20 +288,16 @@ export default function DashboardPage() {
     }
   };
 
-  // ── Sidebar Items ─────────────────────────────────────────────────────────
-  const sidebarItems: SidebarItem[] = useMemo(() => {
-    const items: SidebarItem[] = [
+  // ── Sidebar Items (Education & Vocational consolidated under Profile) ─────
+  const sidebarItems: SidebarItem[] = useMemo(
+    () => [
       { id: "overview", label: "Dashboard Overview", icon: LayoutDashboard },
       { id: "announcements", label: "Announcements Feed", icon: Megaphone },
       { id: "opportunities", label: "View Initiatives", icon: Award },
-      { id: "education", label: "Academic Records", icon: GraduationCap },
-    ];
-    if (canAccessVocational) {
-      items.push({ id: "vocational", label: "Vocational & Skills", icon: Wrench });
-    }
-    items.push({ id: "profile", label: "Profile", icon: User });
-    return items;
-  }, [canAccessVocational]);
+      { id: "profile", label: "Profile", icon: User },
+    ],
+    []
+  );
 
   return (
     <div className="min-h-screen bg-stone-50/60 flex relative font-sans">
@@ -337,7 +347,7 @@ export default function DashboardPage() {
                   matchingOpportunities={opportunities}
                   appliedOpportunities={appliedOpportunities}
                   onApply={handleApply}
-                  onNavigateTab={setActiveTab}
+                  onNavigateTab={handleNavigateTab}
                   citizenCode={citizenCode}
                   employmentStatus={user?.employmentStatus || user?.data?.employmentStatus || ""}
                   loadingOpportunities={loadingOpportunities}
@@ -362,58 +372,6 @@ export default function DashboardPage() {
                 />
               )}
 
-              {activeTab === "education" && (
-                <div className="space-y-6">
-                  <div className="bg-white p-5 rounded-2xl border border-stone-200/80 shadow-sm flex items-center justify-between">
-                    <div>
-                      <h2 className="text-base font-bold font-serif text-stone-900">
-                        Student Academic Progression & Result Registry
-                      </h2>
-                      <p className="text-xs text-stone-500 mt-0.5">
-                        Submit annual academic transcripts or dynamic course grades. Maintain an audit-ready progression log.
-                      </p>
-                    </div>
-                  </div>
-                  <AcademicProgressionTimeline citizenCode={citizenCode} />
-                </div>
-              )}
-
-              {canAccessVocational && activeTab === "vocational" && (
-                <div className="space-y-6">
-                  <div className="bg-white p-5 rounded-2xl border border-stone-200/80 shadow-sm">
-                    <h2 className="text-base font-bold font-serif text-stone-900">
-                      Artisan & Vocational Skills Portal
-                    </h2>
-                    <p className="text-xs text-stone-500 mt-0.5">
-                      Log your trade specializations, technical competencies, and apprenticeship targets to unlock tools grants and state workforce matching.
-                    </p>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-                    <VocationalPortalCard
-                      citizenCode={citizenCode}
-                      employmentStatus={user?.employmentStatus || user?.data?.employmentStatus || ""}
-                      onNavigateTab={setActiveTab}
-                    />
-                    <div className="bg-white p-5 rounded-2xl border border-stone-200/80 shadow-sm space-y-3">
-                      <h4 className="text-xs font-bold text-stone-900 uppercase tracking-wider">
-                        Vocational Program Guidelines
-                      </h4>
-                      <ul className="text-xs text-stone-600 space-y-2.5 list-disc list-inside">
-                        <li>
-                          <strong>Trade Specialization:</strong> Declare your primary craft to qualify for dedicated federal equipment grants.
-                        </li>
-                        <li>
-                          <strong>Competencies & Skills:</strong> Add specific hands-on competencies (e.g., Inverter Sizing, Arc Welding) to match with state cooperatives.
-                        </li>
-                        <li>
-                          <strong>Apprenticeship Roadmaps:</strong> Document upcoming master-artisan training or enterprise goals to boost welfare score.
-                        </li>
-                      </ul>
-                    </div>
-                  </div>
-                </div>
-              )}
-
               {activeTab === "profile" && (
                 <ProfileTab
                   avatarImage={avatarImage}
@@ -430,6 +388,10 @@ export default function DashboardPage() {
                   stateOfResidence={stateOfResidence}
                   citizenCode={citizenCode}
                   email={citizenEmail}
+                  cohortName={cohortName}
+                  employmentStatus={user?.employmentStatus || user?.data?.employmentStatus || ""}
+                  activeSubTab={profileSubTab}
+                  onSubTabChange={setProfileSubTab}
                 />
               )}
             </motion.div>

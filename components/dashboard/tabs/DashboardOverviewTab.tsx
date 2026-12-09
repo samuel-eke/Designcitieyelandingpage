@@ -85,18 +85,18 @@ export function DashboardOverviewTab({
                 </svg>
               </div>
               <div>
-                <h3 className="text-sm font-bold font-serif text-stone-900">Complete Your Profile</h3>
-                <p className="text-[10px] text-stone-500">Unlock tier-2 welfare matching</p>
+                <h3 className="text-sm font-bold font-serif text-stone-900">Manage Your Profile</h3>
+                <p className="text-[10px] text-stone-500">Academics, Health, Career, Business &amp; Family</p>
               </div>
             </div>
             <p className="text-xs text-stone-500 leading-relaxed">
-              Answer the demographic questions relevant to your life stage to improve your welfare eligibility score.
+              Keep your education, HMO coverage, livelihood, business, and household records up to date for targeted civic programs.
             </p>
             <button
               onClick={() => onNavigateTab("profile")}
               className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-stone-900 hover:bg-black text-white text-xs font-bold rounded-xl transition-colors cursor-pointer group"
             >
-              <span>Start Profile Questionnaire</span>
+              <span>Open Citizen Profile</span>
               <svg className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
               </svg>
@@ -107,7 +107,7 @@ export function DashboardOverviewTab({
           {citizenCode && (
             <AcademicProgressionCard
               citizenCode={citizenCode}
-              onViewProgression={() => onNavigateTab("education")}
+              onViewProgression={() => onNavigateTab("profile:academics")}
             />
           )}
 
