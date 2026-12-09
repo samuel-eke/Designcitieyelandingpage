@@ -4,7 +4,7 @@ import { useState } from "react";
 import { FieldWrapper, Input } from "./FormUI";
 import { Eye, EyeOff, LogIn, ShieldAlert } from "lucide-react";
 import Link from "next/link";
-import { useAuthStore, extractUserRole, isAdminRole } from "./authStore";
+import { useAuthStore, extractUserRole, isAdminRole, isFieldOfficerRole } from "./authStore";
 import { APP_NAME } from "@/lib/constants/brand";
 
 interface Props {
@@ -51,6 +51,13 @@ export function LoginForm({ onSwitchToSignup }: Props) {
     if (success) {
       const state = useAuthStore.getState();
       const role = extractUserRole(state.user, state.accessToken);
+      if (isFieldOfficerRole(role)) {
+        state.clearAuth();
+        setErrors({
+          general: "Field Officer sign-in is only available on the mobile application.",
+        });
+        return;
+      }
       if (isAdminRole(role)) {
         const host = window.location.host;
         const protocol = window.location.protocol;

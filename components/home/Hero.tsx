@@ -283,13 +283,13 @@ export function Hero() {
                 </span>
               </Link>
 
-              {/* Field Officer Portal Secondary CTA */}
+              {/* Field Officer Registration Secondary CTA */}
               <Link
                 href="/auth?mode=signup&role=officer"
                 className="relative overflow-hidden bg-white text-slate-800 border border-slate-200/80 px-6 py-4 text-[13px] font-bold tracking-wide hover:bg-slate-50 hover:border-slate-300 transition-colors inline-flex items-center gap-2 text-center rounded-xl shadow-xs group"
               >
                 <ShieldCheck className="w-4 h-4 text-blue-600 group-hover:scale-110 transition-transform" />
-                <span>Field Officer Portal</span>
+                <span>Field Officer Registration</span>
               </Link>
 
               {/* Secondary CTA: Meets 44px touch target guidelines */}

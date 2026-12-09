@@ -4,19 +4,11 @@ import React, { useState } from "react";
 import Link from "next/link";
 import {
   Search,
-  Sparkles,
   Plus,
-  Bell,
-  Sun,
-  Moon,
   ChevronDown,
-  User,
-  Settings,
   LogOut,
-  Building,
 } from "lucide-react";
 import { cn } from "@/components/ui/utils";
-import { APP_NAME } from "@/lib/constants/brand";
 
 interface TopBarProps {
   email: string;
@@ -40,7 +32,6 @@ export function TopBar({
   isSuperAdmin = false,
 }: TopBarProps) {
   const [profileOpen, setProfileOpen] = useState(false);
-  const [isDarkMode, setIsDarkMode] = useState(false);
 
   return (
     <header className="bg-white border-b border-slate-100 px-6 py-3.5 flex items-center justify-between sticky top-0 z-30 select-none">
@@ -60,16 +51,7 @@ export function TopBar({
 
       {/* Right Controls */}
       <div className="flex items-center gap-4">
-        {/* Sparkles / AI Assistant Trigger */}
-        <button
-          onClick={() => alert(`${APP_NAME} AI Assistant is currently in beta clearance.`)}
-          className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-50 rounded-xl transition-all cursor-pointer outline-none"
-          title="AI Assistant"
-        >
-          <Sparkles className="w-4.5 h-4.5 text-indigo-500" />
-        </button>
-
-        {/* Sync Views (moved to top bar as it represents the database update action) */}
+        {/* Sync Views (Super Admin database update action) */}
         {isSuperAdmin && onSyncViews && (
           <button
             onClick={onSyncViews}
@@ -93,25 +75,6 @@ export function TopBar({
           <Plus className="w-4 h-4" />
           <span>New Citizen</span>
         </Link>
-
-        {/* Notification Bell */}
-        <div className="relative">
-          <button className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-50 rounded-xl transition-all cursor-pointer outline-none">
-            <Bell className="w-4.5 h-4.5" />
-            <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-blue-600 border border-white" />
-          </button>
-        </div>
-
-        {/* Theme Toggle (Mocked) */}
-        <button
-          onClick={() => {
-            setIsDarkMode(!isDarkMode);
-            alert("DarkMode toggle is managed by local workspace user options.");
-          }}
-          className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-50 rounded-xl transition-all cursor-pointer outline-none"
-        >
-          {isDarkMode ? <Sun className="w-4.5 h-4.5" /> : <Moon className="w-4.5 h-4.5" />}
-        </button>
 
         {/* Vertical Divider */}
         <div className="w-px h-5 bg-slate-200/80" />
@@ -153,26 +116,6 @@ export function TopBar({
                   </span>
                 </div>
                 <div className="p-1 space-y-0.5">
-                  <button
-                    onClick={() => {
-                      setProfileOpen(false);
-                      alert("Opening profile security configurations...");
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs text-slate-600 hover:text-slate-800 hover:bg-slate-50 font-medium transition-colors outline-none cursor-pointer"
-                  >
-                    <User className="w-4 h-4 text-slate-400" />
-                    <span>My clearance</span>
-                  </button>
-                  <button
-                    onClick={() => {
-                      setProfileOpen(false);
-                      alert("Opening settings...");
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs text-slate-600 hover:text-slate-800 hover:bg-slate-50 font-medium transition-colors outline-none cursor-pointer"
-                  >
-                    <Settings className="w-4 h-4 text-slate-400" />
-                    <span>Settings</span>
-                  </button>
                   <button
                     onClick={() => {
                       setProfileOpen(false);

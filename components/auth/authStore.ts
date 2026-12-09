@@ -70,19 +70,23 @@ export function extractUserRole(user: any, token: string | null): string {
   return "CITIZEN";
 }
 
-/** Check if a role string matches super_admin, agency_admin, or field_officer roles */
+/** Check if a role string matches a field officer role (mobile-app login only) */
+export function isFieldOfficerRole(role: string | null): boolean {
+  if (!role) return false;
+  const normalized = role.toLowerCase().replace(/^role_/, "");
+  return normalized.startsWith("field_officer");
+}
+
+/** Check if a role string matches super_admin or agency_admin roles */
 export function isAdminRole(role: string | null): boolean {
   if (!role) return false;
-  const normalized = role.toLowerCase();
+  const normalized = role.toLowerCase().replace(/^role_/, "");
   return (
     normalized === "super_admin" ||
     normalized === "agency_admin" ||
     normalized === "admin" ||
     normalized === "superadmin" ||
-    normalized === "agencyadmin" ||
-    normalized === "field_officer" ||
-    normalized === "field_officer_health" ||
-    normalized === "field_officer_education"
+    normalized === "agencyadmin"
   );
 }
 

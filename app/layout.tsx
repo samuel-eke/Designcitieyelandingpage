@@ -28,3 +28,4 @@ export default function RootLayout({
     </html>
   );
 }
+// TODO: change the academic record tab to read records: for users to provide their records on academics, business, health and pension; just like the mobile app

@@ -179,14 +179,14 @@ export function ResizableNavbar() {
                             <div>
                               <div className="flex items-center gap-1.5">
                                 <span className="text-xs font-bold text-stone-800 block group-hover/item:text-blue-700 transition-colors">
-                                  Field Officer Portal
+                                  Field Officer Registration
                                 </span>
                                 <span className="px-1.5 py-0.2 bg-blue-100 text-blue-700 rounded text-[8px] font-mono font-bold">
                                   NEW
                                 </span>
                               </div>
                               <span className="text-[10px] text-stone-400 block leading-tight">
-                                Register & login as an authorized field agent
+                                Register as an authorized field agent (sign in via mobile app)
                               </span>
                             </div>
                           </Link>

@@ -34,7 +34,7 @@ import { getRegisteredOfficers } from "@/lib/services/officerService";
 import type { School, StudentRecord, OfficerSchoolAssignment } from "@/lib/types/educationOfficer";
 import type { OfficerSummary } from "@/lib/types/officer";
 import { OfficerJurisdictionAssignmentModal } from "./OfficerJurisdictionAssignmentModal";
-import { SchoolRegistryModal } from "@/components/officer/SchoolRegistryModal";
+import { SchoolRegistryModal } from "./SchoolRegistryModal";
 import { OfficerDetailSheet } from "@/components/admin/OfficerDetailSheet";
 
 interface SuperAdminEducationPanelProps {

@@ -3,7 +3,6 @@
 import { Users, HeartHandshake } from "lucide-react";
 import { KpiStatCard } from "../KpiStatCard";
 import { AnnouncementFeed } from "../AnnouncementFeed";
-import { ProfileCompletionCard } from "../ProfileCompletionCard";
 import { OpportunitiesWidget } from "../OpportunitiesWidget";
 import { Opportunity } from "../types";
 import { AcademicProgressionCard } from "../education/AcademicProgressionCard";
@@ -19,6 +18,8 @@ interface DashboardOverviewTabProps {
   onNavigateTab: (tab: string) => void;
   citizenCode?: string;
   employmentStatus?: string;
+  loadingOpportunities?: boolean;
+  showVocational?: boolean;
 }
 
 export function DashboardOverviewTab({
@@ -31,6 +32,8 @@ export function DashboardOverviewTab({
   onNavigateTab,
   citizenCode = "",
   employmentStatus = "",
+  loadingOpportunities = false,
+  showVocational = false,
 }: DashboardOverviewTabProps) {
   const supportGroupLabel = desiredSupportCode
     .split("_")
@@ -108,8 +111,8 @@ export function DashboardOverviewTab({
             />
           )}
 
-          {/* Artisan & Vocational Portal Card */}
-          {citizenCode && (
+          {/* Artisan & Vocational Portal Card (18+ only) */}
+          {citizenCode && showVocational && (
             <VocationalPortalCard
               citizenCode={citizenCode}
               employmentStatus={employmentStatus}
@@ -123,6 +126,7 @@ export function DashboardOverviewTab({
             appliedOpportunities={appliedOpportunities}
             onApply={onApply}
             onNavigateToOpportunities={() => onNavigateTab("opportunities")}
+            isLoading={loadingOpportunities}
           />
         </div>
       </div>

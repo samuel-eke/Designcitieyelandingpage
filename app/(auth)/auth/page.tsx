@@ -7,7 +7,6 @@ import { Eye, ArrowLeft, User, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { SignupWizard } from "@/components/auth/SignupWizard";
-import { OfficerLoginForm } from "@/components/auth/OfficerLoginForm";
 import { OfficerSignupForm } from "@/components/auth/OfficerSignupForm";
 import { TargetSlideshow } from "@/components/auth/TargetSlideshow";
 import { APP_NAME } from "@/lib/constants/brand";
@@ -67,7 +66,7 @@ function AuthContent() {
         </button>
 
         <button
-          onClick={() => setAuthParams(mode, "officer")}
+          onClick={() => setAuthParams("signup", "officer")}
           className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold transition-all cursor-pointer ${
             role === "officer"
               ? "bg-white text-blue-700 shadow-sm ring-1 ring-blue-500/20"
@@ -75,7 +74,7 @@ function AuthContent() {
           }`}
         >
           <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
-          <span>Field Officer Portal</span>
+          <span>Field Officer Registration</span>
         </button>
       </div>
 
@@ -93,11 +92,7 @@ function AuthContent() {
                 transition={{ duration: 0.25, ease: "easeInOut" }}
               >
                 {role === "officer" ? (
-                  mode === "login" ? (
-                    <OfficerLoginForm onSwitchToSignup={() => setAuthParams("signup", "officer")} />
-                  ) : (
-                    <OfficerSignupForm onSwitchToLogin={() => setAuthParams("login", "officer")} />
-                  )
+                  <OfficerSignupForm />
                 ) : mode === "login" ? (
                   <LoginForm onSwitchToSignup={() => setAuthParams("signup", "citizen")} />
                 ) : (

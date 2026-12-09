@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useMemo, useRef, useCallback } from "react";
-import { useAuthStore, extractUserRole, isAdminRole } from "@/components/auth/authStore";
+import { useAuthStore, extractUserRole, isAdminRole, isFieldOfficerRole } from "@/components/auth/authStore";
 import {
   Building2,
   Users,
@@ -284,9 +284,6 @@ function AdminDashboardContent() {
       ) {
         return true;
       }
-      if (roleLower === "field_officer_health") return ["overview", "registry", "health"].includes(tab);
-      if (roleLower === "field_officer_education") return ["overview", "registry", "education"].includes(tab);
-      if (roleLower === "field_officer") return ["overview", "registry"].includes(tab);
       return tab === "overview";
     };
     if (!hasAccess(activeTab)) {
@@ -419,6 +416,16 @@ function AdminDashboardContent() {
     if (!success) {
       const errMsg = useAuthStore.getState().error || "Access denied. Invalid credentials.";
       setLoginErrors({ general: errMsg });
+      return;
+    }
+
+    const { user: loggedUser, accessToken: loggedToken, clearAuth } = useAuthStore.getState();
+    const loggedRole = extractUserRole(loggedUser, loggedToken);
+    if (isFieldOfficerRole(loggedRole)) {
+      clearAuth();
+      setLoginErrors({
+        general: "Field Officer sign-in is only available on the mobile application.",
+      });
     }
   };
 

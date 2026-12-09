@@ -46,16 +46,6 @@ export function SidebarNav({
     ) {
       return true;
     }
-    // Domain specific clearance for field officers
-    if (roleLower === "field_officer_health") {
-      return ["overview", "registry", "health_domain", "health"].includes(itemId);
-    }
-    if (roleLower === "field_officer_education") {
-      return ["overview", "registry", "education"].includes(itemId);
-    }
-    if (roleLower === "field_officer") {
-      return ["overview", "registry"].includes(itemId);
-    }
     return ["overview"].includes(itemId); // Default fallback
   };
 

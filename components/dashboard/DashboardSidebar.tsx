@@ -1,8 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { motion, AnimatePresence } from "motion/react";
 import { Download, LogOut, Plus, X } from "lucide-react";
-import { toast } from "sonner";
 import { SidebarItem } from "./types";
 import { APP_NAME } from "@/lib/constants/brand";
 
@@ -133,13 +133,12 @@ export function DashboardSidebar({
                 <p className="text-[10px] text-stone-500 mt-0.5 leading-normal">
                   Access notifications, scanning, and offline logs instantly.
                 </p>
-                <a
-                  href="#download-app"
-                  onClick={() => toast.info(`${APP_NAME} Mobile app binary download started (Mock).`)}
+                <Link
+                  href="/#download"
                   className="inline-flex items-center gap-1 text-[10px] font-bold text-green-700 hover:text-green-800 mt-2 transition-colors"
                 >
-                  Download (.apk) →
-                </a>
+                  Get Mobile App →
+                </Link>
               </div>
             </div>
           </div>
@@ -242,16 +241,14 @@ export function DashboardSidebar({
 
               {/* Footer Actions */}
               <div className="mt-auto pt-6 border-t border-stone-100 space-y-3">
-                <button
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    toast.info("Artisan mobile app download scheduled.");
-                  }}
+                <Link
+                  href="/#download"
+                  onClick={() => setMobileMenuOpen(false)}
                   className="w-full flex items-center justify-center gap-2 py-3 bg-stone-50 border border-stone-200 text-stone-700 text-xs font-semibold rounded-2xl cursor-pointer"
                 >
                   <Download className="w-4 h-4 text-green-700" />
                   Download Mobile App
-                </button>
+                </Link>
                 <button
                   onClick={handleLogout}
                   className="w-full flex items-center justify-center gap-2 py-3 border border-red-150 hover:bg-red-50 hover:text-red-650 rounded-2xl font-semibold text-xs text-stone-500 cursor-pointer"

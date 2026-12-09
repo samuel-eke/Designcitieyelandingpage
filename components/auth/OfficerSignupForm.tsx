@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   UserCheck,
   Stethoscope,
@@ -12,19 +12,15 @@ import {
   Copy,
   Check,
   Loader2,
-  ArrowRight,
+  Smartphone,
   Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuthStore, OfficerRegisterFormData } from "@/components/auth/authStore";
 import { useStatesAndLgas } from "@/lib/hooks/useStatesAndLgas";
+import { APP_NAME } from "@/lib/constants/brand";
 
-interface OfficerSignupFormProps {
-  onSwitchToLogin: () => void;
-}
-
-export function OfficerSignupForm({ onSwitchToLogin }: OfficerSignupFormProps) {
-  const router = useRouter();
+export function OfficerSignupForm() {
   const registerOfficer = useAuthStore((state) => state.registerOfficer);
   const loading = useAuthStore((state) => state.loading);
   const authError = useAuthStore((state) => state.error);
@@ -165,18 +161,24 @@ export function OfficerSignupForm({ onSwitchToLogin }: OfficerSignupFormProps) {
             </button>
           </div>
           <p className="text-[10px] text-slate-400 font-mono">
-            Use this Security Code along with your password to access the Field Officer portal.
+            Use this Security Code along with your password to sign in on the {APP_NAME} Field Officer mobile app.
           </p>
         </div>
 
         <div className="pt-2 flex flex-col gap-3">
-          <button
-            onClick={onSwitchToLogin}
+          <Link
+            href="/#download"
             className="w-full py-3.5 bg-green-700 hover:bg-green-600 text-white rounded-xl font-bold text-xs uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
           >
-            <span>Proceed to Officer Login</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
+            <Smartphone className="w-4 h-4" />
+            <span>Download Field Officer Mobile App</span>
+          </Link>
+          <Link
+            href="/"
+            className="w-full py-2.5 text-center text-xs text-slate-500 hover:text-slate-800 font-semibold transition-colors"
+          >
+            ← Return to Homepage
+          </Link>
         </div>
       </div>
     );
@@ -504,14 +506,14 @@ export function OfficerSignupForm({ onSwitchToLogin }: OfficerSignupFormProps) {
           <span>{loading ? "Registering Officer Node..." : "Complete Field Officer Registration"}</span>
         </button>
 
-        <div className="text-center">
-          <button
-            type="button"
-            onClick={onSwitchToLogin}
-            className="text-xs text-slate-500 hover:text-slate-800 transition-colors font-medium cursor-pointer"
-          >
-            Already have an Officer Security Code? <span className="text-blue-600 font-bold">Log in here</span>
-          </button>
+        <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-xl text-center">
+          <p className="text-xs text-slate-500 font-medium">
+            Already have an Officer Security Code? Field Officer sign-in is available exclusively on the{" "}
+            <Link href="/#download" className="text-blue-600 font-bold hover:underline">
+              {APP_NAME} mobile app
+            </Link>
+            .
+          </p>
         </div>
       </div>
     </form>

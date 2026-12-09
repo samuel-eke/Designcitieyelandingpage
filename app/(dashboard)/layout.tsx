@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useAuthStore } from "@/components/auth/authStore";
+import { useAuthStore, extractUserRole, isFieldOfficerRole } from "@/components/auth/authStore";
 import { Eye, Loader2 } from "lucide-react";
 
 export default function DashboardLayout({
@@ -22,6 +22,13 @@ export default function DashboardLayout({
         if (!active) {
           router.push("/auth?mode=login");
         } else {
+          const { user, accessToken, clearAuth } = useAuthStore.getState();
+          const role = extractUserRole(user, accessToken);
+          if (isFieldOfficerRole(role)) {
+            clearAuth();
+            router.push("/auth?mode=signup&role=officer");
+            return;
+          }
           setIsVerifying(false);
         }
       } catch (err) {

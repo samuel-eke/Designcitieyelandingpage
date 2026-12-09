@@ -1,19 +1,13 @@
 "use client";
 
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useAuthStore } from "@/components/auth/authStore";
 import { apiClient } from "@/lib/api";
 import { motion, AnimatePresence } from "motion/react";
-import { Award, User, FileText, Megaphone, LayoutDashboard, GraduationCap, Wrench } from "lucide-react";
+import { Award, User, Megaphone, LayoutDashboard, GraduationCap, Wrench } from "lucide-react";
 import { toast } from "sonner";
 
-import { SidebarItem, ChatMessage, Opportunity } from "@/components/dashboard/types";
-import {
-  COHORTS,
-  OPPORTUNITIES_DATA,
-  DEFAULT_OPPORTUNITIES,
-  INITIAL_COMPLAINTS,
-} from "@/components/dashboard/constants";
+import { SidebarItem, Opportunity } from "@/components/dashboard/types";
 
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
@@ -21,9 +15,53 @@ import { AnnouncementFeed } from "@/components/dashboard/AnnouncementFeed";
 import { DashboardOverviewTab } from "@/components/dashboard/tabs/DashboardOverviewTab";
 import { OpportunitiesTab } from "@/components/dashboard/tabs/OpportunitiesTab";
 import { ProfileTab } from "@/components/dashboard/tabs/ProfileTab";
-import { ComplaintsTab } from "@/components/dashboard/tabs/ComplaintsTab";
 import { AcademicProgressionTimeline } from "@/components/dashboard/education/AcademicProgressionTimeline";
 import { VocationalPortalCard } from "@/components/dashboard/vocational/VocationalPortalCard";
+
+function parseValidAge(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const num = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(num) || num < 0) return null;
+  return num;
+}
+
+function calculateAgeFromDob(dob: string): number | null {
+  const trimmed = dob.trim();
+  if (!trimmed) return null;
+
+  let birthYear: number;
+  let birthMonth: number;
+  let birthDay: number;
+
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmed);
+  if (isoMatch) {
+    birthYear = Number(isoMatch[1]);
+    birthMonth = Number(isoMatch[2]);
+    birthDay = Number(isoMatch[3]);
+    if (birthMonth < 1 || birthMonth > 12 || birthDay < 1 || birthDay > 31) {
+      return null;
+    }
+  } else {
+    const parsed = new Date(trimmed);
+    if (Number.isNaN(parsed.getTime())) return null;
+    birthYear = parsed.getFullYear();
+    birthMonth = parsed.getMonth() + 1;
+    birthDay = parsed.getDate();
+  }
+
+  const today = new Date();
+  let years = today.getFullYear() - birthYear;
+  const currentMonth = today.getMonth() + 1;
+  const currentDay = today.getDate();
+  if (
+    currentMonth < birthMonth ||
+    (currentMonth === birthMonth && currentDay < birthDay)
+  ) {
+    years -= 1;
+  }
+
+  return years >= 0 ? years : null;
+}
 
 export default function DashboardPage() {
   const { user, logout } = useAuthStore();
@@ -69,8 +107,8 @@ export default function DashboardPage() {
 
   const cohortName =
     user?.cohortName ||
-    (desiredSupportCode ? COHORTS[desiredSupportCode as keyof typeof COHORTS] : "") ||
-    "General Citizens Registry";
+    user?.data?.cohortName ||
+    "Unassigned";
 
   const citizenCode = useMemo(() => {
     if (user?.citizenCode) return user.citizenCode;
@@ -86,6 +124,50 @@ export default function DashboardPage() {
     }
     return "";
   }, [user]);
+
+  // Resolve citizen age from user store or localStorage (numeric age or dateOfBirth)
+  const resolvedAge = useMemo<number | null>(() => {
+    const candidates: any[] = [];
+    if (user) {
+      candidates.push(user, user.data, user.user);
+    }
+    if (typeof window !== "undefined") {
+      const stored = localStorage.getItem("citi_user");
+      if (stored) {
+        try {
+          const parsed = JSON.parse(stored);
+          candidates.push(parsed, parsed?.data, parsed?.user);
+        } catch {
+          // Ignore malformed persisted user payload
+        }
+      }
+    }
+
+    for (const candidate of candidates) {
+      const parsedAge = parseValidAge(candidate?.age);
+      if (parsedAge !== null) return parsedAge;
+    }
+
+    for (const candidate of candidates) {
+      if (
+        typeof candidate?.dateOfBirth === "string" &&
+        candidate.dateOfBirth.trim()
+      ) {
+        const computedAge = calculateAgeFromDob(candidate.dateOfBirth);
+        if (computedAge !== null) return computedAge;
+      }
+    }
+
+    return null;
+  }, [user]);
+
+  const canAccessVocational = resolvedAge !== null && resolvedAge >= 18;
+
+  useEffect(() => {
+    if (!canAccessVocational && activeTab === "vocational") {
+      setActiveTab("overview");
+    }
+  }, [canAccessVocational, activeTab]);
 
   // Copy citizen code function
   const copyCitizenCode = () => {
@@ -130,47 +212,51 @@ export default function DashboardPage() {
 
   // ── Opportunities State ───────────────────────────────────────────────────
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
-  const [loadingOpportunities, setLoadingOpportunities] = useState<boolean>(true);
+  const [loadingOpportunities, setLoadingOpportunities] = useState<boolean>(false);
+  const [opportunitiesError, setOpportunitiesError] = useState<string | null>(null);
   const [expandedOpportunityId, setExpandedOpportunityId] = useState<string | null>(null);
   const [appliedOpportunities, setAppliedOpportunities] = useState<Record<string, boolean>>({});
 
-  useEffect(() => {
-    if (citizenCode) {
-      setLoadingOpportunities(true);
-      apiClient.get<any[]>("/api/citizen/opportunities")
-        .then((res) => {
-          const mapped: Opportunity[] = res.data.map((opt) => ({
-            id: opt.id,
-            title: opt.title,
-            type: opt.type,
-            status: opt.status,
-            brief: opt.brief,
-            full: opt.fullDescription,
-            docs: opt.requiredDocuments ? opt.requiredDocuments.join(", ") : "",
-            officerNotes: opt.officerNotes || "",
-            assignedOfficerName: opt.assignedOfficerName || "",
-            applicationStatus: opt.applicationStatus,
-            actionLabel: opt.actionLabel,
-          }));
-          setOpportunities(mapped);
+  const fetchOpportunities = useCallback(async () => {
+    if (!citizenCode) return;
+    setLoadingOpportunities(true);
+    setOpportunitiesError(null);
+    try {
+      const res = await apiClient.get<any[]>("/api/citizen/opportunities");
+      const mapped: Opportunity[] = (res.data || []).map((opt) => ({
+        id: opt.id,
+        title: opt.title,
+        type: opt.type,
+        status: opt.status,
+        brief: opt.brief,
+        full: opt.fullDescription,
+        docs: opt.requiredDocuments ? opt.requiredDocuments.join(", ") : "",
+        officerNotes: opt.officerNotes || "",
+        assignedOfficerName: opt.assignedOfficerName || "",
+        applicationStatus: opt.applicationStatus,
+        actionLabel: opt.actionLabel,
+      }));
+      setOpportunities(mapped);
 
-          const applied: Record<string, boolean> = {};
-          res.data.forEach((opt) => {
-            if (opt.applicationStatus !== "NOT_APPLIED") {
-              applied[opt.id] = true;
-            }
-          });
-          setAppliedOpportunities(applied);
-        })
-        .catch((err) => {
-          console.error("Failed to load opportunities", err);
-          toast.error("Failed to load matched opportunities from registry.");
-        })
-        .finally(() => {
-          setLoadingOpportunities(false);
-        });
+      const applied: Record<string, boolean> = {};
+      (res.data || []).forEach((opt) => {
+        if (opt.applicationStatus && opt.applicationStatus !== "NOT_APPLIED") {
+          applied[opt.id] = true;
+        }
+      });
+      setAppliedOpportunities(applied);
+    } catch (err) {
+      console.error("Failed to load opportunities", err);
+      setOpportunitiesError("Failed to load matched initiatives from registry.");
+      toast.error("Failed to load matched initiatives from registry.");
+    } finally {
+      setLoadingOpportunities(false);
     }
   }, [citizenCode]);
+
+  useEffect(() => {
+    fetchOpportunities();
+  }, [fetchOpportunities]);
 
   const handleApply = async (id: string, title: string) => {
     try {
@@ -188,122 +274,20 @@ export default function DashboardPage() {
     }
   };
 
-  // ── Complaints State ──────────────────────────────────────────────────────
-  const [complaints, setComplaints] = useState(INITIAL_COMPLAINTS);
-  const [newComplaint, setNewComplaint] = useState({
-    title: "",
-    category: "Infrastructure",
-    description: "",
-  });
-  const [isSubmittingComplaint, setIsSubmittingComplaint] = useState(false);
-
-  const handleLodgeComplaint = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newComplaint.title.trim() || !newComplaint.description.trim()) {
-      toast.error("Please fill in all complaint details.");
-      return;
-    }
-    setIsSubmittingComplaint(true);
-    setTimeout(() => {
-      setIsSubmittingComplaint(false);
-      setComplaints((prev) => [
-        {
-          id: `comp-${Date.now()}`,
-          title: newComplaint.title,
-          category: newComplaint.category,
-          description: newComplaint.description,
-          status: "Pending",
-          date: "Just now",
-        },
-        ...prev,
-      ]);
-      setNewComplaint({ title: "", category: "Infrastructure", description: "" });
-      toast.success("Complaint registered!");
-    }, 1000);
-  };
-
-  // ── Field Officer Chat State ──────────────────────────────────────────────
-  const [chatOpen, setChatOpen] = useState(false);
-  const [chatInput, setChatInput] = useState("");
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
-
-  // useEffect(() => {
-  //   const greetingName = citizenName ? citizenName.split(" ")[0] : "Citizen";
-  //   const cohortStr = cohortName ? ` for ${cohortName}` : "";
-  //   setChatMessages([
-  //     {
-  //       sender: "officer",
-  //       text: `Hello ${greetingName}, I am Officer Aisha Bello, your assigned Field Officer${cohortStr}. How can I assist you with your benefits, applications, or complaints today?`,
-  //       time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-  //     },
-  //   ]);
-  // }, [citizenName, cohortName]);
-
-  const [officerTyping, setOfficerTyping] = useState(false);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-
-  // useEffect(() => {
-  //   if (messagesEndRef.current) {
-  //     messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
-  //   }
-  // }, [chatMessages, officerTyping]);
-
-  // const handleSendMessage = (e: React.FormEvent) => {
-  //   e.preventDefault();
-  //   if (!chatInput.trim()) return;
-  //   const userText = chatInput.trim();
-  //   const now = new Date();
-  //   const timeStr = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  //   setChatMessages((prev) => [...prev, { sender: "citizen", text: userText, time: timeStr }]);
-  //   setChatInput("");
-  //   setOfficerTyping(true);
-  //   setTimeout(() => {
-  //     setOfficerTyping(false);
-  //     let replyText = `I have received your message. I am currently cross-referencing your profile credentials (${citizenCode}) with our federal dashboard. Is there anything else I can add to your review notes?`;
-  //     const textLower = userText.toLowerCase();
-  //     if (
-  //       textLower.includes("grant") ||
-  //       textLower.includes("capital") ||
-  //       textLower.includes("loan") ||
-  //       textLower.includes("money")
-  //     ) {
-  //       replyText = `Regarding your Business Capital Grant application: I see you are registered under ${cohortName}. I've noted down your inquiry. Please ensure your profile section is fully completed. I will expedite the vetting this afternoon!`;
-  //     } else if (
-  //       textLower.includes("scholarship") ||
-  //       textLower.includes("tuition") ||
-  //       textLower.includes("study")
-  //     ) {
-  //       replyText = `For the Scholarship programs, please complete your profile data in the 'Profile' tab. I'm verifying local university admission letters today.`;
-  //     } else if (
-  //       textLower.includes("complaint") ||
-  //       textLower.includes("waste") ||
-  //       textLower.includes("power")
-  //     ) {
-  //       replyText = `I see your complaint. The municipal team is currently dispatched for primary inspections. I've tagged your citizen code to escalate this ticket to high-priority.`;
-  //     } else if (textLower.includes("hello") || textLower.includes("hi") || textLower.includes("hey")) {
-  //       replyText = `Hello! Hope your day is going well. Let me know what information you need about your welfare track or assigned tasks.`;
-  //     }
-  //     setChatMessages((prev) => [
-  //       ...prev,
-  //       {
-  //         sender: "officer",
-  //         text: replyText,
-  //         time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-  //       },
-  //     ]);
-  //   }, 1800);
-  // };
-
   // ── Sidebar Items ─────────────────────────────────────────────────────────
-  const sidebarItems: SidebarItem[] = [
-    { id: "overview", label: "Dashboard Overview", icon: LayoutDashboard },
-    { id: "announcements", label: "Announcements Feed", icon: Megaphone },
-    { id: "opportunities", label: "View Initiatives", icon: Award },
-    { id: "education", label: "Academic Records", icon: GraduationCap },
-    { id: "vocational", label: "Vocational & Skills", icon: Wrench },
-    { id: "profile", label: "Profile", icon: User },
-    { id: "complaints", label: "Lodge Complaint", icon: FileText, badge: complaints.length },
-  ];
+  const sidebarItems: SidebarItem[] = useMemo(() => {
+    const items: SidebarItem[] = [
+      { id: "overview", label: "Dashboard Overview", icon: LayoutDashboard },
+      { id: "announcements", label: "Announcements Feed", icon: Megaphone },
+      { id: "opportunities", label: "View Initiatives", icon: Award },
+      { id: "education", label: "Academic Records", icon: GraduationCap },
+    ];
+    if (canAccessVocational) {
+      items.push({ id: "vocational", label: "Vocational & Skills", icon: Wrench });
+    }
+    items.push({ id: "profile", label: "Profile", icon: User });
+    return items;
+  }, [canAccessVocational]);
 
   return (
     <div className="min-h-screen bg-stone-50/60 flex relative font-sans">
@@ -356,6 +340,8 @@ export default function DashboardPage() {
                   onNavigateTab={setActiveTab}
                   citizenCode={citizenCode}
                   employmentStatus={user?.employmentStatus || user?.data?.employmentStatus || ""}
+                  loadingOpportunities={loadingOpportunities}
+                  showVocational={canAccessVocational}
                 />
               )}
 
@@ -363,9 +349,6 @@ export default function DashboardPage() {
 
               {activeTab === "opportunities" && (
                 <OpportunitiesTab
-                  kpisCompletedCount={0}
-                  totalKpisCount={0}
-                  kpiPercentage={0}
                   desiredSupportCode={desiredSupportCode}
                   matchingOpportunities={opportunities}
                   expandedOpportunityId={expandedOpportunityId}
@@ -373,6 +356,9 @@ export default function DashboardPage() {
                   appliedOpportunities={appliedOpportunities}
                   handleApply={handleApply}
                   cohortName={cohortName}
+                  isLoading={loadingOpportunities}
+                  error={opportunitiesError}
+                  onRetry={fetchOpportunities}
                 />
               )}
 
@@ -392,7 +378,7 @@ export default function DashboardPage() {
                 </div>
               )}
 
-              {activeTab === "vocational" && (
+              {canAccessVocational && activeTab === "vocational" && (
                 <div className="space-y-6">
                   <div className="bg-white p-5 rounded-2xl border border-stone-200/80 shadow-sm">
                     <h2 className="text-base font-bold font-serif text-stone-900">
@@ -435,7 +421,7 @@ export default function DashboardPage() {
                   citizenName={citizenName}
                   fileInputRef={fileInputRef}
                   address={address}
-                  age={age}
+                  age={resolvedAge ?? age}
                   dateOfBirth={dateOfBirth}
                   gender={gender}
                   nin={nin}
@@ -444,16 +430,6 @@ export default function DashboardPage() {
                   stateOfResidence={stateOfResidence}
                   citizenCode={citizenCode}
                   email={citizenEmail}
-                />
-              )}
-
-              {activeTab === "complaints" && (
-                <ComplaintsTab
-                  complaints={complaints}
-                  newComplaint={newComplaint}
-                  setNewComplaint={setNewComplaint}
-                  isSubmittingComplaint={isSubmittingComplaint}
-                  handleLodgeComplaint={handleLodgeComplaint}
                 />
               )}
             </motion.div>

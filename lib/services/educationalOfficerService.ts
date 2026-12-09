@@ -1,6 +1,6 @@
 /**
- * CitiEye Education Field Officer API Service
- * Handles jurisdictional assignments, scoped school registration, and student records data entry.
+ * Admin Education Jurisdiction & School Management API Service
+ * Used by Super Admin to manage schools, view student records, and bind officer jurisdictions.
  */
 
 import { apiClient } from "@/lib/api";
@@ -8,24 +8,12 @@ import type {
   School,
   SchoolRequest,
   StudentRecord,
-  StudentRecordRequest,
-  StudentRecordUpdateRequest,
   OfficerSchoolAssignment,
   OfficerAssignmentRequest,
 } from "@/lib/types/educationOfficer";
 
 /**
- * Retrieve current educational officer's assigned school & LGA jurisdictions.
- */
-export async function getMyAssignments(): Promise<OfficerSchoolAssignment[]> {
-  const response = await apiClient.get<OfficerSchoolAssignment[]>(
-    "/api/field-officers/education/assignments/my"
-  );
-  return response.data;
-}
-
-/**
- * Register a primary school in the officer's jurisdiction.
+ * Register a primary school.
  */
 export async function createSchool(data: SchoolRequest): Promise<School> {
   const response = await apiClient.post<School>(
@@ -36,7 +24,7 @@ export async function createSchool(data: SchoolRequest): Promise<School> {
 }
 
 /**
- * Fetch schools scoped to officer's jurisdiction (optional LGA filter).
+ * Fetch schools (optional LGA filter).
  */
 export async function getSchools(lga?: string): Promise<School[]> {
   const params = lga ? `?lga=${encodeURIComponent(lga)}` : "";
@@ -47,30 +35,7 @@ export async function getSchools(lga?: string): Promise<School[]> {
 }
 
 /**
- * Fetch single school by ID (verified against officer jurisdiction).
- */
-export async function getSchoolById(id: number): Promise<School> {
-  const response = await apiClient.get<School>(
-    `/api/field-officers/education/schools/${id}`
-  );
-  return response.data;
-}
-
-/**
- * Register/log a student record scoped to officer's assigned school and LGA.
- */
-export async function createStudentRecord(
-  data: StudentRecordRequest
-): Promise<StudentRecord> {
-  const response = await apiClient.post<StudentRecord>(
-    "/api/field-officers/education/students",
-    data
-  );
-  return response.data;
-}
-
-/**
- * Fetch student records scoped to officer's jurisdiction.
+ * Fetch student records (optional schoolId / LGA filters).
  */
 export async function getStudentRecords(
   schoolId?: number,
@@ -83,30 +48,6 @@ export async function getStudentRecords(
 
   const response = await apiClient.get<StudentRecord[]>(
     `/api/field-officers/education/students${query}`
-  );
-  return response.data;
-}
-
-/**
- * Fetch single student record by ID.
- */
-export async function getStudentRecordById(id: number): Promise<StudentRecord> {
-  const response = await apiClient.get<StudentRecord>(
-    `/api/field-officers/education/students/${id}`
-  );
-  return response.data;
-}
-
-/**
- * Update an existing student record.
- */
-export async function updateStudentRecord(
-  id: number,
-  data: StudentRecordUpdateRequest
-): Promise<{ message: string; record: StudentRecord }> {
-  const response = await apiClient.put<{ message: string; record: StudentRecord }>(
-    `/api/field-officers/education/students/${id}`,
-    data
   );
   return response.data;
 }
@@ -137,5 +78,3 @@ export async function getSchoolAssignments(
   );
   return response.data;
 }
-
-
